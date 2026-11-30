@@ -1,11 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:startup_app/app.dart';
 import 'package:startup_app/core/bloc/app_bloc_observer.dart';
+import 'package:startup_app/core/config/app_config.dart';
 import 'package:startup_app/core/network/dio_client.dart';
 import 'package:startup_app/core/storage/organization_storage.dart';
 import 'package:startup_app/core/storage/token_storage.dart';
 import 'package:startup_app/core/theme/theme_cubit.dart';
+import 'package:startup_app/core/widgets/configuration_error_app.dart';
 import 'package:startup_app/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:startup_app/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:startup_app/features/auth/data/repositories/mock_auth_repository_impl.dart';
@@ -19,10 +22,20 @@ import 'package:startup_app/features/profile/data/datasources/profile_remote_dat
 import 'package:startup_app/features/profile/data/repositories/profile_repository_impl.dart';
 import 'package:startup_app/features/profile/presentation/bloc/profile_bloc.dart';
 
-const bool useMock = bool.fromEnvironment('USE_MOCK', defaultValue: true);
+const bool useMock = bool.fromEnvironment('USE_MOCK', defaultValue: !kReleaseMode);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+
+  final configError = AppConfigValidator.validate(
+    useMock: useMock,
+    isReleaseMode: kReleaseMode,
+  );
+  if (configError != null) {
+    runApp(ConfigurationErrorApp(message: configError));
+    return;
+  }
+
   Bloc.observer = AppBlocObserver();
 
   final tokenStorage = SecureTokenStorage();
