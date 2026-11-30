@@ -18,6 +18,10 @@ Startup loyiha uchun Flutter ilovasi: Feature-first Clean Architecture, BLoC sta
 
 - [Hafta 1 hisoboti](docs/weekly/hafta-1.md)
 - [Hafta 2 hisoboti](docs/weekly/hafta-2.md)
+- [Hafta 3 hisoboti](docs/weekly/hafta-3.md)
+- [Yakuniy texnik hisobot](docs/texnik-hisobot.md)
+- [API shartnomasi](docs/api_contract.md)
+- [Qurilmada tekshirish ro'yxati](docs/qurilma-tekshiruvi.md)
 
 ## Loyiha tuzilmasi
 
