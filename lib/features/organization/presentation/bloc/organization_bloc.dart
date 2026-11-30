@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:startup_app/core/error/failures.dart';
+import 'package:startup_app/core/network/session_manager.dart';
 import 'package:startup_app/core/storage/organization_storage.dart';
 import 'package:startup_app/features/organization/domain/entities/organization.dart';
 import 'package:startup_app/features/organization/domain/repositories/organization_repository.dart';
@@ -12,14 +14,19 @@ export 'organization_state.dart';
 class OrganizationBloc extends Bloc<OrganizationEvent, OrganizationState> {
   final OrganizationRepository organizationRepository;
   final OrganizationStorage organizationStorage;
+  final SessionManager? sessionManager;
+  final VoidCallback? onOrganizationChanged;
 
   OrganizationBloc({
     required this.organizationRepository,
     required this.organizationStorage,
+    this.sessionManager,
+    this.onOrganizationChanged,
   }) : super(const OrganizationState()) {
     on<LoadOrganizationsEvent>(_onLoadOrganizations);
     on<SelectOrganizationEvent>(_onSelectOrganization);
     on<ClearOrganizationEvent>(_onClearOrganization);
+    on<ResetOrganizationsEvent>(_onResetOrganizations);
   }
 
   Future<void> _onLoadOrganizations(
@@ -30,27 +37,41 @@ class OrganizationBloc extends Bloc<OrganizationEvent, OrganizationState> {
     try {
       final organizations = await organizationRepository.getOrganizations();
       final savedId = await organizationStorage.getOrganizationId();
-      Organization? selected = state.selectedOrganization;
-      if (savedId != null) {
+
+      Organization? selected;
+      if (savedId != null && savedId.isNotEmpty) {
         for (final org in organizations) {
           if (org.id == savedId) {
             selected = org;
             break;
           }
         }
+        if (selected == null) {
+          await organizationStorage.clear();
+          sessionManager?.advanceEpoch(
+            "Saqlangan tashkilot ruxsat etilgan ro'yxatda topilmadi",
+          );
+        }
       }
+
       emit(
         state.copyWith(
           status: OrganizationStatus.loaded,
           organizations: organizations,
           selectedOrganization: selected,
+          clearSelected: selected == null,
         ),
       );
     } on Failure catch (e) {
+      if (e.statusCode == 403 || e.statusCode == 404) {
+        await organizationStorage.clear();
+        sessionManager?.advanceEpoch('Tashkilotga kirish rad etildi');
+      }
       emit(
         state.copyWith(
           status: OrganizationStatus.failure,
           errorMessage: e.message,
+          clearSelected: e.statusCode == 403 || e.statusCode == 404,
         ),
       );
     } catch (_) {
@@ -67,12 +88,47 @@ class OrganizationBloc extends Bloc<OrganizationEvent, OrganizationState> {
     SelectOrganizationEvent event,
     Emitter<OrganizationState> emit,
   ) async {
-    await organizationStorage.saveOrganizationId(event.organization.id);
+    final isAllowed = state.organizations.any(
+      (org) => org.id == event.organization.id,
+    );
+    if (!isAllowed) {
+      emit(
+        state.copyWith(
+          status: OrganizationStatus.failure,
+          errorMessage: "Ruxsat berilmagan tashkilotni tanlab bo'lmaydi",
+        ),
+      );
+      event.completer?.complete(false);
+      return;
+    }
+
+    final previousId = state.selectedOrganization?.id;
+    try {
+      await organizationStorage.saveOrganizationId(event.organization.id);
+    } catch (_) {
+      emit(
+        state.copyWith(
+          status: OrganizationStatus.failure,
+          errorMessage: 'Tashkilotni saqlashda xatolik yuz berdi',
+        ),
+      );
+      event.completer?.complete(false);
+      return;
+    }
+
+    if (previousId != null && previousId != event.organization.id) {
+      sessionManager?.advanceEpoch('Tashkilot almashtirildi');
+      onOrganizationChanged?.call();
+    }
+
     emit(
       state.copyWith(
+        status: OrganizationStatus.loaded,
         selectedOrganization: event.organization,
+        clearError: true,
       ),
     );
+    event.completer?.complete(true);
   }
 
   Future<void> _onClearOrganization(
@@ -80,6 +136,16 @@ class OrganizationBloc extends Bloc<OrganizationEvent, OrganizationState> {
     Emitter<OrganizationState> emit,
   ) async {
     await organizationStorage.clear();
+    sessionManager?.advanceEpoch('Tashkilot tanlovi tozalandi');
+    onOrganizationChanged?.call();
     emit(state.copyWith(clearSelected: true));
+  }
+
+  Future<void> _onResetOrganizations(
+    ResetOrganizationsEvent event,
+    Emitter<OrganizationState> emit,
+  ) async {
+    await organizationStorage.clear();
+    emit(const OrganizationState());
   }
 }

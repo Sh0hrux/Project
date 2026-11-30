@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:startup_app/features/organization/domain/entities/organization.dart';
 
@@ -14,8 +16,12 @@ class LoadOrganizationsEvent extends OrganizationEvent {
 
 class SelectOrganizationEvent extends OrganizationEvent {
   final Organization organization;
+  final Completer<bool>? completer;
 
-  const SelectOrganizationEvent({required this.organization});
+  const SelectOrganizationEvent({
+    required this.organization,
+    this.completer,
+  });
 
   @override
   List<Object?> get props => [organization];
@@ -23,4 +29,8 @@ class SelectOrganizationEvent extends OrganizationEvent {
 
 class ClearOrganizationEvent extends OrganizationEvent {
   const ClearOrganizationEvent();
+}
+
+class ResetOrganizationsEvent extends OrganizationEvent {
+  const ResetOrganizationsEvent();
 }

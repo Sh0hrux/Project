@@ -13,6 +13,14 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   ProfileBloc({required this.profileRepository}) : super(const ProfileState()) {
     on<LoadProfileEvent>(_onLoadProfile);
     on<UpdateProfileEvent>(_onUpdateProfile);
+    on<ResetProfileEvent>(_onResetProfile);
+  }
+
+  void _onResetProfile(
+    ResetProfileEvent event,
+    Emitter<ProfileState> emit,
+  ) {
+    emit(const ProfileState());
   }
 
   Future<void> _onLoadProfile(

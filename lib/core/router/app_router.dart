@@ -34,6 +34,24 @@ class GoRouterRefreshStream extends ChangeNotifier {
 class AppRouter {
   AppRouter._();
 
+  /// Login bo'lmasdan ochiladigan ochiq auth marshrutlari.
+  static const Set<String> unauthenticatedPublicRoutes = {
+    AppRoutes.login,
+    AppRoutes.forgotPassword,
+    AppRoutes.verifyCode,
+    AppRoutes.resetPassword,
+  };
+
+  /// Biznes sahifalaridan tashqari ochiq marshrutlar (tashkilot tanlanmasdan kirish mumkin).
+  static const Set<String> publicRoutes = {
+    AppRoutes.splash,
+    AppRoutes.login,
+    AppRoutes.forgotPassword,
+    AppRoutes.verifyCode,
+    AppRoutes.resetPassword,
+    AppRoutes.organization,
+  };
+
   static GoRouter createRouter(
     AuthBloc authBloc, {
     OrganizationBloc? organizationBloc,
@@ -53,37 +71,35 @@ class AppRouter {
           return null;
         }
 
-        final authState = authBloc.state;
-        final status = authState.status;
+        final status = authBloc.state.status;
+        final location = state.matchedLocation;
 
-        final isSplash = state.matchedLocation == AppRoutes.splash;
-        final isLogin = state.matchedLocation == AppRoutes.login;
-        final isPublicAuthRoute = isLogin ||
-            state.matchedLocation == AppRoutes.forgotPassword ||
-            state.matchedLocation == AppRoutes.verifyCode ||
-            state.matchedLocation == AppRoutes.resetPassword;
+        final isSplash = location == AppRoutes.splash;
+        final isUnauthenticatedPublic =
+            unauthenticatedPublicRoutes.contains(location);
 
-        if (status == AuthStatus.initial || status == AuthStatus.loading) {
+        if (status == AuthStatus.initial ||
+            (status == AuthStatus.loading && isSplash)) {
           return isSplash ? null : AppRoutes.splash;
         }
 
         final isAuthenticated = status == AuthStatus.authenticated;
 
         if (!isAuthenticated) {
-          return isPublicAuthRoute ? null : AppRoutes.login;
+          return isUnauthenticatedPublic ? null : AppRoutes.login;
         }
 
         if (organizationBloc != null &&
             organizationBloc.state.selectedOrganization == null) {
-          if (state.matchedLocation == AppRoutes.organization) {
-            return null;
-          }
-          if (isSplash || isPublicAuthRoute) {
+          if (!publicRoutes.contains(location) ||
+              isSplash ||
+              isUnauthenticatedPublic) {
             return AppRoutes.organization;
           }
+          return null;
         }
 
-        if (isSplash || isPublicAuthRoute) {
+        if (isSplash || isUnauthenticatedPublic) {
           return AppRoutes.home;
         }
 

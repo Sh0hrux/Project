@@ -19,3 +19,7 @@ class UpdateProfileEvent extends ProfileEvent {
   @override
   List<Object?> get props => [name];
 }
+
+class ResetProfileEvent extends ProfileEvent {
+  const ResetProfileEvent();
+}

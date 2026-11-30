@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -5,7 +7,9 @@ import 'package:startup_app/core/router/app_routes.dart';
 import 'package:startup_app/core/widgets/empty_view.dart';
 import 'package:startup_app/core/widgets/error_view.dart';
 import 'package:startup_app/core/widgets/loading_indicator.dart';
+import 'package:startup_app/features/organization/domain/entities/organization.dart';
 import 'package:startup_app/features/organization/presentation/bloc/organization_bloc.dart';
+import 'package:startup_app/features/profile/presentation/bloc/profile_bloc.dart';
 
 class OrganizationSelectScreen extends StatefulWidget {
   const OrganizationSelectScreen({super.key});
@@ -16,12 +20,53 @@ class OrganizationSelectScreen extends StatefulWidget {
 }
 
 class _OrganizationSelectScreenState extends State<OrganizationSelectScreen> {
+  bool _isSaving = false;
+
   @override
   void initState() {
     super.initState();
     final bloc = context.read<OrganizationBloc>();
-    if (bloc.state.organizations.isEmpty) {
+    if (bloc.state.organizations.isEmpty &&
+        bloc.state.status != OrganizationStatus.loading) {
       bloc.add(const LoadOrganizationsEvent());
+    }
+  }
+
+  Future<void> _onSelectOrganization(Organization org) async {
+    if (_isSaving) return;
+    setState(() {
+      _isSaving = true;
+    });
+
+    final completer = Completer<bool>();
+    context.read<OrganizationBloc>().add(
+          SelectOrganizationEvent(
+            organization: org,
+            completer: completer,
+          ),
+        );
+
+    final saved = await completer.future;
+    if (!mounted) return;
+
+    setState(() {
+      _isSaving = false;
+    });
+
+    if (saved) {
+      try {
+        context.read<ProfileBloc>().add(const ResetProfileEvent());
+      } catch (_) {}
+      context.go(AppRoutes.home);
+    } else {
+      final errorMessage = context.read<OrganizationBloc>().state.errorMessage;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            errorMessage ?? 'Tashkilotni saqlashda xatolik yuz berdi',
+          ),
+        ),
+      );
     }
   }
 
@@ -41,7 +86,8 @@ class _OrganizationSelectScreenState extends State<OrganizationSelectScreen> {
             );
           }
 
-          if (state.status == OrganizationStatus.failure) {
+          if (state.status == OrganizationStatus.failure &&
+              state.organizations.isEmpty) {
             return ErrorView(
               message: state.errorMessage ?? 'Xatolik yuz berdi',
               onRetry: () => context
@@ -72,6 +118,7 @@ class _OrganizationSelectScreenState extends State<OrganizationSelectScreen> {
               return Card(
                 child: ListTile(
                   key: Key('org_item_${org.id}'),
+                  enabled: !_isSaving,
                   leading: CircleAvatar(
                     backgroundColor: theme.colorScheme.primaryContainer,
                     child: Icon(
@@ -86,12 +133,7 @@ class _OrganizationSelectScreenState extends State<OrganizationSelectScreen> {
                           color: theme.colorScheme.primary,
                         )
                       : const Icon(Icons.chevron_right),
-                  onTap: () {
-                    context
-                        .read<OrganizationBloc>()
-                        .add(SelectOrganizationEvent(organization: org));
-                    context.go(AppRoutes.home);
-                  },
+                  onTap: _isSaving ? null : () => _onSelectOrganization(org),
                 ),
               );
             },
