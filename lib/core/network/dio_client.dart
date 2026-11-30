@@ -65,6 +65,8 @@ class DioClient {
       return response;
     } on DioException catch (e) {
       throw _handleDioError(e);
+    } on FormatException {
+      throw const ServerException(message: "Server javobi noto'g'ri formatda");
     } catch (e) {
       throw ServerException(message: e.toString());
     }
@@ -86,6 +88,8 @@ class DioClient {
       return response;
     } on DioException catch (e) {
       throw _handleDioError(e);
+    } on FormatException {
+      throw const ServerException(message: "Server javobi noto'g'ri formatda");
     } catch (e) {
       throw ServerException(message: e.toString());
     }
@@ -107,6 +111,8 @@ class DioClient {
       return response;
     } on DioException catch (e) {
       throw _handleDioError(e);
+    } on FormatException {
+      throw const ServerException(message: "Server javobi noto'g'ri formatda");
     } catch (e) {
       throw ServerException(message: e.toString());
     }
@@ -137,6 +143,18 @@ class DioClient {
       case DioExceptionType.cancel:
         return const ServerException(message: "So'rov bekor qilindi");
       default:
+        if (error.error is FormatException) {
+          return const ServerException(
+            message: "Server javobi noto'g'ri formatda",
+          );
+        }
+        final errorText = '${error.error ?? ''} ${error.message ?? ''}';
+        if (errorText.contains('SocketException') ||
+            errorText.contains('Failed host lookup')) {
+          return const NetworkException(
+            message: "Serverga ulanishda vaqt tugadi yoki internet yo'q",
+          );
+        }
         return ServerException(
           message: error.message ?? "Kutilmagan tarmoq xatosi",
         );

@@ -44,6 +44,18 @@ class ErrorHandler {
       case DioExceptionType.cancel:
         return const ServerFailure(message: "So'rov bekor qilindi");
       default:
+        if (error.error is FormatException) {
+          return const ServerFailure(
+            message: "Server javobi noto'g'ri formatda",
+          );
+        }
+        final errorText = '${error.error ?? ''} ${error.message ?? ''}';
+        if (errorText.contains('SocketException') ||
+            errorText.contains('Failed host lookup')) {
+          return const NetworkFailure(
+            message: "Serverga ulanishda vaqt tugadi yoki internet yo'q",
+          );
+        }
         return UnknownFailure(
           message: error.message ?? "Kutilmagan tarmoq xatosi",
         );
@@ -71,6 +83,9 @@ class ErrorHandler {
     }
     if (exception is CacheException) {
       return CacheFailure(message: exception.message);
+    }
+    if (exception is FormatException) {
+      return const ServerFailure(message: "Server javobi noto'g'ri formatda");
     }
     if (exception is Failure) {
       return exception;

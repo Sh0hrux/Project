@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:startup_app/app.dart';
 import 'package:startup_app/core/bloc/app_bloc_observer.dart';
 import 'package:startup_app/core/config/app_config.dart';
+import 'package:startup_app/core/network/api_endpoints.dart';
 import 'package:startup_app/core/network/dio_client.dart';
 import 'package:startup_app/core/storage/organization_storage.dart';
 import 'package:startup_app/core/storage/token_storage.dart';
@@ -30,6 +31,7 @@ void main() {
   final configError = AppConfigValidator.validate(
     useMock: useMock,
     isReleaseMode: kReleaseMode,
+    apiBaseUrl: ApiEndpoints.baseUrl,
   );
   if (configError != null) {
     runApp(ConfigurationErrorApp(message: configError));
