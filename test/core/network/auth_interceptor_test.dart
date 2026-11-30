@@ -350,5 +350,84 @@ void main() {
       expect(options.headers['Authorization'], 'Bearer token_abc');
       expect(options.headers['X-Organization-Id'], 'org_42');
     });
+
+    test('7. Refresh javobida yangi refresh token kelsa saqlanadi, kelmasa eskisini qoldiradi', () async {
+      // A) Yangi refresh token kelganda (rotation)
+      await fakeStorage.saveTokens('expired_access', 'old_refresh_token');
+      final rotatedAccess = MockJwtHelper.createToken(subject: 'rotated');
+
+      final dioWithRotation = Dio(BaseOptions(baseUrl: ApiEndpoints.baseUrl))
+        ..httpClientAdapter = _FakeHttpClientAdapter((options) async {
+          if (options.headers['Authorization'] == 'Bearer $rotatedAccess') {
+            return ResponseBody.fromString(
+              jsonEncode({'ok': true}),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          return ResponseBody.fromString(
+            jsonEncode({'message': 'Expired'}),
+            401,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        });
+
+      final clientWithRotation = DioClient(
+        dio: dioWithRotation,
+        tokenStorage: fakeStorage,
+        organizationStorage: fakeOrgStorage,
+        tokenRefresher: _CountingTokenRefresher(
+          (_) async => TokenRefreshResult(
+            accessToken: rotatedAccess,
+            refreshToken: 'new_rotated_refresh_token',
+          ),
+        ),
+      );
+
+      await clientWithRotation.get('/protected');
+      expect(await fakeStorage.getAccessToken(), rotatedAccess);
+      expect(await fakeStorage.getRefreshToken(), 'new_rotated_refresh_token');
+
+      // B) Yangi refresh token kelmaganda eskisini qoldiradi
+      await fakeStorage.saveTokens('expired_access_2', 'existing_refresh_token');
+      final nextAccess = MockJwtHelper.createToken(subject: 'keep_refresh');
+
+      final dioWithoutRotation = Dio(BaseOptions(baseUrl: ApiEndpoints.baseUrl))
+        ..httpClientAdapter = _FakeHttpClientAdapter((options) async {
+          if (options.headers['Authorization'] == 'Bearer $nextAccess') {
+            return ResponseBody.fromString(
+              jsonEncode({'ok': true}),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          return ResponseBody.fromString(
+            jsonEncode({'message': 'Expired'}),
+            401,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        });
+
+      final clientWithoutRotation = DioClient(
+        dio: dioWithoutRotation,
+        tokenStorage: fakeStorage,
+        organizationStorage: fakeOrgStorage,
+        tokenRefresher: _CountingTokenRefresher(
+          (_) async => TokenRefreshResult(accessToken: nextAccess),
+        ),
+      );
+
+      await clientWithoutRotation.get('/protected');
+      expect(await fakeStorage.getAccessToken(), nextAccess);
+      expect(await fakeStorage.getRefreshToken(), 'existing_refresh_token');
+    });
   });
 }

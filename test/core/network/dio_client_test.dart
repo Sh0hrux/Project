@@ -281,6 +281,44 @@ void main() {
             isA<ServerFailure>().having((f) => f.statusCode, 'statusCode', 500),
           ),
         );
+
+        // HTML / noto'g'ri formatdagi 200 javob -> ServerFailure
+        final htmlAdapter = _FakeHttpClientAdapter(
+          onFetch: (options) async => ResponseBody.fromString(
+            '<html><body>Gateway Error</body></html>',
+            200,
+            headers: {
+              Headers.contentTypeHeader: ['text/html'],
+            },
+          ),
+        );
+        final htmlRepo = ProfileRepositoryImpl(
+          remoteDataSource: ProfileRemoteDataSourceImpl(
+            client: createTestClient(htmlAdapter),
+          ),
+        );
+        await expectLater(
+          htmlRepo.getProfile(),
+          throwsA(isA<ServerFailure>()),
+        );
+
+        // DNS xatosi -> NetworkFailure
+        final dnsAdapter = _FakeHttpClientAdapter(
+          onFetch: (options) async => throw DioException(
+            requestOptions: options,
+            type: DioExceptionType.unknown,
+            message: 'SocketException: Failed host lookup',
+          ),
+        );
+        final dnsRepo = ProfileRepositoryImpl(
+          remoteDataSource: ProfileRemoteDataSourceImpl(
+            client: createTestClient(dnsAdapter),
+          ),
+        );
+        await expectLater(
+          dnsRepo.getProfile(),
+          throwsA(isA<NetworkFailure>()),
+        );
       },
     );
   });
