@@ -65,7 +65,9 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '${state.email} manziliga yuborilgan 6 xonali kodni kiriting (Mock: 123456)',
+                      state.email.isNotEmpty
+                          ? '${state.email} manziliga yuborilgan 6 xonali kodni kiriting (Mock: 123456)'
+                          : 'Emailingizga yuborilgan 6 xonali kodni kiriting (Mock: 123456)',
                       style: theme.textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 24),

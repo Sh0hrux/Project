@@ -16,7 +16,6 @@ import 'package:startup_app/features/auth/data/repositories/auth_repository_impl
 import 'package:startup_app/features/auth/data/repositories/mock_auth_repository_impl.dart';
 import 'package:startup_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:startup_app/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:startup_app/features/auth/presentation/bloc/forgot_password_bloc.dart';
 import 'package:startup_app/features/organization/data/datasources/organization_remote_data_source.dart';
 import 'package:startup_app/features/organization/data/repositories/organization_repository_impl.dart';
 import 'package:startup_app/features/organization/presentation/bloc/organization_bloc.dart';
@@ -49,7 +48,6 @@ void main() {
   final organizationStorage = SharedPreferencesOrganizationStorage();
 
   late final AuthBloc authBloc;
-  late final ForgotPasswordBloc forgotPasswordBloc;
   late final ProfileBloc profileBloc;
   late final OrganizationBloc organizationBloc;
 
@@ -96,7 +94,6 @@ void main() {
   );
 
   profileBloc = ProfileBloc(profileRepository: profileRepository);
-  forgotPasswordBloc = ForgotPasswordBloc(authRepository: authRepository);
   organizationBloc = OrganizationBloc(
     organizationRepository: organizationRepository,
     organizationStorage: organizationStorage,
@@ -111,7 +108,6 @@ void main() {
     onLoggedOut: () {
       profileBloc.add(const ResetProfileEvent());
       organizationBloc.add(const ResetOrganizationsEvent());
-      forgotPasswordBloc.add(const ResetForgotPasswordFlowEvent());
     },
   )..add(const SessionCheckRequestedEvent());
 
@@ -120,9 +116,6 @@ void main() {
       providers: [
         BlocProvider<AuthBloc>(
           create: (context) => authBloc,
-        ),
-        BlocProvider<ForgotPasswordBloc>(
-          create: (context) => forgotPasswordBloc,
         ),
         BlocProvider<ProfileBloc>(
           create: (context) => profileBloc,

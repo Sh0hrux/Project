@@ -37,7 +37,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          context.read<ForgotPasswordBloc>().add(
+                const ResetForgotPasswordFlowEvent(),
+              );
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(title: const Text('Parolni tiklash')),
       body: BlocConsumer<ForgotPasswordBloc, ForgotPasswordState>(
         listener: (context, state) {
@@ -98,6 +106,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             ),
           );
         },
+      ),
       ),
     );
   }

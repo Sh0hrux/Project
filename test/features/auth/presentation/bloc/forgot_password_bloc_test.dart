@@ -46,14 +46,15 @@ void main() {
         const ForgotPasswordState(
           status: ForgotPasswordStatus.failure,
           step: ForgotPasswordStep.verifyCode,
-          email: 'user@startup.uz',
+          email: '',
+          code: '',
           errorMessage: 'Tasdiqlash kodi noto\'g\'ri. (Mock: 123456)',
         ),
       ],
     );
 
     blocTest<ForgotPasswordBloc, ForgotPasswordState>(
-      '3. To\'g\'ri kod (123456) va yangi parol o\'rnatilganda completed bo\'ladi',
+      '3. To\'g\'ri kod (123456) va yangi parol o\'rnatilganda completed bo\'ladi va kod/email tozalanadi',
       build: () => ForgotPasswordBloc(authRepository: mockAuthRepository),
       seed: () => const ForgotPasswordState(
         step: ForgotPasswordStep.verifyCode,
@@ -85,8 +86,8 @@ void main() {
         const ForgotPasswordState(
           status: ForgotPasswordStatus.success,
           step: ForgotPasswordStep.completed,
-          email: 'user@startup.uz',
-          code: '123456',
+          email: '',
+          code: '',
         ),
       ],
     );

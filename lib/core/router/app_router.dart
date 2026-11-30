@@ -1,9 +1,12 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:startup_app/core/router/app_routes.dart';
 import 'package:startup_app/core/router/not_found_screen.dart';
+import 'package:startup_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:startup_app/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:startup_app/features/auth/presentation/bloc/forgot_password_bloc.dart';
 import 'package:startup_app/features/auth/presentation/screens/forgot_password_screen.dart';
 import 'package:startup_app/features/auth/presentation/screens/home_screen.dart';
 import 'package:startup_app/features/auth/presentation/screens/login_screen.dart';
@@ -116,20 +119,28 @@ class AppRouter {
           name: AppRoutes.loginName,
           builder: (context, state) => const LoginScreen(),
         ),
-        GoRoute(
-          path: AppRoutes.forgotPassword,
-          name: AppRoutes.forgotPasswordName,
-          builder: (context, state) => const ForgotPasswordScreen(),
-        ),
-        GoRoute(
-          path: AppRoutes.verifyCode,
-          name: AppRoutes.verifyCodeName,
-          builder: (context, state) => const VerifyCodeScreen(),
-        ),
-        GoRoute(
-          path: AppRoutes.resetPassword,
-          name: AppRoutes.resetPasswordName,
-          builder: (context, state) => const ResetPasswordScreen(),
+        ShellRoute(
+          builder: (context, state, child) => _ForgotPasswordFlowScope(
+            authRepository: authBloc.authRepository,
+            child: child,
+          ),
+          routes: [
+            GoRoute(
+              path: AppRoutes.forgotPassword,
+              name: AppRoutes.forgotPasswordName,
+              builder: (context, state) => const ForgotPasswordScreen(),
+            ),
+            GoRoute(
+              path: AppRoutes.verifyCode,
+              name: AppRoutes.verifyCodeName,
+              builder: (context, state) => const VerifyCodeScreen(),
+            ),
+            GoRoute(
+              path: AppRoutes.resetPassword,
+              name: AppRoutes.resetPasswordName,
+              builder: (context, state) => const ResetPasswordScreen(),
+            ),
+          ],
         ),
         GoRoute(
           path: AppRoutes.organization,
@@ -150,6 +161,45 @@ class AppRouter {
       errorBuilder: (context, state) => NotFoundScreen(
         uri: state.uri.toString(),
       ),
+    );
+  }
+}
+
+class _ForgotPasswordFlowScope extends StatefulWidget {
+  final AuthRepository authRepository;
+  final Widget child;
+
+  const _ForgotPasswordFlowScope({
+    required this.authRepository,
+    required this.child,
+  });
+
+  @override
+  State<_ForgotPasswordFlowScope> createState() =>
+      _ForgotPasswordFlowScopeState();
+}
+
+class _ForgotPasswordFlowScopeState extends State<_ForgotPasswordFlowScope> {
+  late final ForgotPasswordBloc _bloc;
+
+  @override
+  void initState() {
+    super.initState();
+    _bloc = ForgotPasswordBloc(authRepository: widget.authRepository);
+  }
+
+  @override
+  void dispose() {
+    _bloc.add(const ResetForgotPasswordFlowEvent());
+    _bloc.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider<ForgotPasswordBloc>.value(
+      value: _bloc,
+      child: widget.child,
     );
   }
 }

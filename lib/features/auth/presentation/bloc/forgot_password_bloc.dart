@@ -35,15 +35,21 @@ class ForgotPasswordBloc
       );
     } on Failure catch (e) {
       emit(
-        state.copyWith(
+        ForgotPasswordState(
+          step: state.step,
           status: ForgotPasswordStatus.failure,
+          email: '',
+          code: '',
           errorMessage: e.message,
         ),
       );
     } catch (_) {
       emit(
-        state.copyWith(
+        ForgotPasswordState(
+          step: state.step,
           status: ForgotPasswordStatus.failure,
+          email: '',
+          code: '',
           errorMessage: 'Kutilmagan xatolik yuz berdi',
         ),
       );
@@ -66,15 +72,21 @@ class ForgotPasswordBloc
       );
     } on Failure catch (e) {
       emit(
-        state.copyWith(
+        ForgotPasswordState(
+          step: state.step,
           status: ForgotPasswordStatus.failure,
+          email: '',
+          code: '',
           errorMessage: e.message,
         ),
       );
     } catch (_) {
       emit(
-        state.copyWith(
+        ForgotPasswordState(
+          step: state.step,
           status: ForgotPasswordStatus.failure,
+          email: '',
+          code: '',
           errorMessage: 'Kutilmagan xatolik yuz berdi',
         ),
       );
@@ -93,22 +105,30 @@ class ForgotPasswordBloc
         newPassword: event.newPassword,
       );
       emit(
-        state.copyWith(
+        const ForgotPasswordState(
           status: ForgotPasswordStatus.success,
           step: ForgotPasswordStep.completed,
+          email: '',
+          code: '',
         ),
       );
     } on Failure catch (e) {
       emit(
-        state.copyWith(
+        ForgotPasswordState(
+          step: state.step,
           status: ForgotPasswordStatus.failure,
+          email: '',
+          code: '',
           errorMessage: e.message,
         ),
       );
     } catch (_) {
       emit(
-        state.copyWith(
+        ForgotPasswordState(
+          step: state.step,
           status: ForgotPasswordStatus.failure,
+          email: '',
+          code: '',
           errorMessage: 'Kutilmagan xatolik yuz berdi',
         ),
       );
