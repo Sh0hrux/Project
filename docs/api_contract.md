@@ -142,6 +142,17 @@
 
 ---
 
+## Backend majburiyatlari (Multi-tenant xavfsizligi — TASDIQLANMAGAN)
+
+Mijoz (Flutter) ilovasi foydalanuvchining tashkilotga a'zoligi va kirish huquqini mustaqil tekshira olmaydi. Quyidagi tekshiruvlar **majburiy ravishda backend tomonidan** bajarilishi shart:
+
+1. **A'zolikni tekshirish:** `GET /organizations` faqat joriy autentifikatsiyalangan foydalanuvchi a'zo bo'lgan va kirish huquqiga ega tashkilotlar ro'yxatini qaytarishi kerak.
+2. **Har bir so'rovda `X-Organization-Id` tekshiruvi:** Biznes endpointlariga (profil, ma'lumotlar va h.k.) kelgan har bir so'rovda backend JWT'dagi foydalanuvchi ID si bilan `X-Organization-Id` headeridagi tashkilot ID sini solishtirib, foydalanuvchining shu tashkilotga a'zoligi va huquqini tekshirishi shart.
+3. **Ruxsat rad etilganda (`403` / `404`):** Agar foydalanuvchi tashkilot a'zoligidan chiqarilgan bo'lsa yoki tashkilot topilmasa, backend `403 Forbidden` yoki `404 Not Found` qaytarishi kerak — mijoz ilovasi bu holda saqlangan tashkilot tanlovini tozalaydi va foydalanuvchini tanlash ekraniga qaytaradi.
+4. **Ma'lumot izolyatsiyasi:** Barcha DB so'rovlari `organization_id` bo'yicha filtrlanishi shart; boshqa tashkilot resurslariga ID orqali to'g'ridan-to'g'ri murojaat (IDOR) bloklanishi lozim.
+
+---
+
 ## Backend dasturchisidan aniqlanishi kerak bo'lgan savollar (`TASDIQLANMAGAN` ro'yxati)
 
 1. Haqiqiy `API_BASE_URL` (staging va production) nima?
