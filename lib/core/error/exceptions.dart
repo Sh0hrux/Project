@@ -34,3 +34,14 @@ class UnauthorizedException implements Exception {
   @override
   String toString() => 'UnauthorizedException(message: $message)';
 }
+
+class InvalidTokenException implements Exception {
+  final String message;
+
+  const InvalidTokenException({
+    this.message = "Token yaroqsiz yoki muddati o'tgan",
+  });
+
+  @override
+  String toString() => 'InvalidTokenException(message: $message)';
+}

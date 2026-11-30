@@ -1,10 +1,21 @@
 import 'package:startup_app/core/error/exceptions.dart';
 import 'package:startup_app/core/network/api_endpoints.dart';
 import 'package:startup_app/core/network/dio_client.dart';
+import 'package:startup_app/features/auth/data/models/token_pair.dart';
 import 'package:startup_app/features/auth/data/models/user_model.dart';
 
+class AuthLoginResponse {
+  final UserModel user;
+  final TokenPair tokens;
+
+  const AuthLoginResponse({
+    required this.user,
+    required this.tokens,
+  });
+}
+
 abstract class AuthRemoteDataSource {
-  Future<UserModel> login({
+  Future<AuthLoginResponse> login({
     required String email,
     required String password,
   });
@@ -30,7 +41,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   AuthRemoteDataSourceImpl({required this.client});
 
   @override
-  Future<UserModel> login({
+  Future<AuthLoginResponse> login({
     required String email,
     required String password,
   }) async {
@@ -43,11 +54,17 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     );
 
     if (response.data is Map<String, dynamic>) {
-      final data = response.data as Map<String, dynamic>;
+      final raw = response.data as Map<String, dynamic>;
+      final data = raw['data'] is Map<String, dynamic>
+          ? raw['data'] as Map<String, dynamic>
+          : raw;
       final userJson = data['user'] is Map<String, dynamic>
           ? data['user'] as Map<String, dynamic>
           : data;
-      return UserModel.fromJson(userJson);
+      return AuthLoginResponse(
+        user: UserModel.fromJson(userJson),
+        tokens: TokenPair.fromJson(raw),
+      );
     }
     throw const ServerException(
       message: "Login javobi noto'g'ri formatda",
@@ -63,7 +80,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   Future<UserModel?> getCurrentUser() async {
     final response = await client.get(ApiEndpoints.profile);
     if (response.data is Map<String, dynamic>) {
-      return UserModel.fromJson(response.data as Map<String, dynamic>);
+      final raw = response.data as Map<String, dynamic>;
+      final data = raw['data'] is Map<String, dynamic>
+          ? raw['data'] as Map<String, dynamic>
+          : raw;
+      return UserModel.fromJson(data);
     }
     return null;
   }

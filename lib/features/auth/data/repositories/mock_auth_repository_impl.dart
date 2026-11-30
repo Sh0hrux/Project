@@ -1,6 +1,8 @@
 import 'package:startup_app/core/error/failures.dart';
 import 'package:startup_app/core/storage/organization_storage.dart';
 import 'package:startup_app/core/storage/token_storage.dart';
+import 'package:startup_app/core/utils/jwt_validator.dart';
+import 'package:startup_app/features/auth/data/datasources/mock_jwt_helper.dart';
 import 'package:startup_app/features/auth/domain/entities/user_entity.dart';
 import 'package:startup_app/features/auth/domain/repositories/auth_repository.dart';
 
@@ -33,8 +35,11 @@ class MockAuthRepositoryImpl implements AuthRepository {
     );
 
     await tokenStorage?.saveTokens(
-      'mock_access_token',
-      'mock_refresh_token',
+      MockJwtHelper.createToken(subject: 'mock_user_1'),
+      MockJwtHelper.createToken(
+        subject: 'mock_user_1',
+        expiresIn: const Duration(days: 7),
+      ),
     );
 
     return _currentUser!;
@@ -49,8 +54,8 @@ class MockAuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<UserEntity?> getCurrentUser() async {
-    final token = await tokenStorage?.getAccessToken();
-    if (token != null && token.isNotEmpty) {
+    final accessToken = await tokenStorage?.getAccessToken();
+    if (JwtValidator.isValid(accessToken)) {
       _currentUser ??= const UserEntity(
         id: 'mock_user_1',
         email: 'user@startup.uz',
@@ -58,6 +63,24 @@ class MockAuthRepositoryImpl implements AuthRepository {
       );
       return _currentUser;
     }
+
+    final refreshToken = await tokenStorage?.getRefreshToken();
+    if (refreshToken != null && JwtValidator.isValid(refreshToken)) {
+      await tokenStorage?.saveTokens(
+        MockJwtHelper.createToken(subject: 'mock_user_1'),
+        refreshToken,
+      );
+      _currentUser ??= const UserEntity(
+        id: 'mock_user_1',
+        email: 'user@startup.uz',
+        name: 'user',
+      );
+      return _currentUser;
+    }
+
+    _currentUser = null;
+    await tokenStorage?.clear();
+    await organizationStorage?.clear();
     return null;
   }
 

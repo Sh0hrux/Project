@@ -35,6 +35,13 @@ class UnauthorizedFailure extends Failure {
   });
 }
 
+class InvalidTokenFailure extends Failure {
+  const InvalidTokenFailure({
+    super.message = "Token yaroqsiz yoki muddati o'tgan",
+    super.statusCode = 401,
+  });
+}
+
 class UnknownFailure extends Failure {
   const UnknownFailure({
     super.message = "Kutilmagan xatolik yuz berdi",

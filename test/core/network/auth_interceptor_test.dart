@@ -10,6 +10,7 @@ import 'package:startup_app/core/network/dio_client.dart';
 import 'package:startup_app/core/network/token_refresher.dart';
 import 'package:startup_app/core/storage/organization_storage.dart';
 import 'package:startup_app/core/storage/token_storage.dart';
+import 'package:startup_app/features/auth/data/datasources/mock_jwt_helper.dart';
 
 class FakeTokenStorage implements TokenStorage {
   String? _accessToken;
@@ -57,12 +58,12 @@ class FakeOrganizationStorage implements OrganizationStorage {
 
 class _CountingTokenRefresher implements TokenRefresher {
   int callCount = 0;
-  final Future<String?> Function(String refreshToken) onRefresh;
+  final Future<TokenRefreshResult?> Function(String refreshToken) onRefresh;
 
   _CountingTokenRefresher(this.onRefresh);
 
   @override
-  Future<String?> refresh(String refreshToken) async {
+  Future<TokenRefreshResult?> refresh(String refreshToken) async {
     callCount++;
     return onRefresh(refreshToken);
   }
@@ -118,7 +119,9 @@ void main() {
     test('1. 401 javob kelganda va refresh token bo\'lmasa avtomatik logout va clear bo\'ladi', () async {
       await fakeOrgStorage.saveOrganizationId('org_1');
       bool unauthorizedTriggered = false;
-      final refresher = _CountingTokenRefresher((_) async => 'unused');
+      final refresher = _CountingTokenRefresher(
+        (_) async => TokenRefreshResult(accessToken: MockJwtHelper.createToken()),
+      );
       final interceptor = AuthInterceptor(
         tokenStorage: fakeStorage,
         tokenRefresher: refresher,
@@ -189,11 +192,12 @@ void main() {
       await fakeOrgStorage.saveOrganizationId('org_1');
       bool unauthorizedTriggered = false;
       final observedAuthHeaders = <String?>[];
+      final freshJwt = MockJwtHelper.createToken(subject: 'user_fresh');
 
       final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.baseUrl))
         ..httpClientAdapter = _FakeHttpClientAdapter((options) async {
           observedAuthHeaders.add(options.headers['Authorization']?.toString());
-          if (options.headers['Authorization'] == 'Bearer fresh_access_token') {
+          if (options.headers['Authorization'] == 'Bearer $freshJwt') {
             return ResponseBody.fromString(
               jsonEncode({'ok': true}),
               200,
@@ -213,7 +217,7 @@ void main() {
 
       final refresher = _CountingTokenRefresher((token) async {
         expect(token, 'valid_refresh_token');
-        return 'fresh_access_token';
+        return TokenRefreshResult(accessToken: freshJwt);
       });
 
       final client = DioClient(
@@ -233,19 +237,20 @@ void main() {
       expect(refresher.callCount, 1);
       expect(observedAuthHeaders, [
         'Bearer expired_access',
-        'Bearer fresh_access_token',
+        'Bearer $freshJwt',
       ]);
-      expect(await fakeStorage.getAccessToken(), 'fresh_access_token');
+      expect(await fakeStorage.getAccessToken(), freshJwt);
       expect(unauthorizedTriggered, isFalse);
     });
 
     test('4. Ikki parallel 401 da refresh faqat bir marta chaqiriladi', () async {
       await fakeStorage.saveTokens('expired_access', 'valid_refresh_token');
       await fakeOrgStorage.saveOrganizationId('org_1');
+      final sharedJwt = MockJwtHelper.createToken(subject: 'user_shared');
 
       final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.baseUrl))
         ..httpClientAdapter = _FakeHttpClientAdapter((options) async {
-          if (options.headers['Authorization'] == 'Bearer shared_new_token') {
+          if (options.headers['Authorization'] == 'Bearer $sharedJwt') {
             return ResponseBody.fromString(
               jsonEncode({'path': options.path}),
               200,
@@ -265,7 +270,7 @@ void main() {
 
       final refresher = _CountingTokenRefresher((_) async {
         await Future<void>.delayed(const Duration(milliseconds: 30));
-        return 'shared_new_token';
+        return TokenRefreshResult(accessToken: sharedJwt);
       });
 
       final client = DioClient(
@@ -290,6 +295,7 @@ void main() {
     test('5. Qayta urinishda yana 401 kelsa cheksiz tsikl bo\'lmaydi va logout qilinadi', () async {
       await fakeStorage.saveTokens('expired_access', 'valid_refresh_token');
       bool unauthorizedTriggered = false;
+      final stillBadJwt = MockJwtHelper.createToken(subject: 'user_bad');
 
       final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.baseUrl))
         ..httpClientAdapter = _FakeHttpClientAdapter((options) async {
@@ -302,7 +308,9 @@ void main() {
           );
         });
 
-      final refresher = _CountingTokenRefresher((_) async => 'still_bad_token');
+      final refresher = _CountingTokenRefresher(
+        (_) async => TokenRefreshResult(accessToken: stillBadJwt),
+      );
 
       final client = DioClient(
         dio: dio,

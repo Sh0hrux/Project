@@ -132,28 +132,34 @@ void main() {
     );
 
     test(
-      '2. AuthRemoteDataSourceImpl login to\'g\'ri yo\'lga yuboradi va UserModel qaytaradi',
+      '2. AuthRemoteDataSourceImpl login to\'g\'ri yo\'lga yuboradi va UserModel hamda TokenPair qaytaradi',
       () async {
         final adapter = _FakeHttpClientAdapter(
           onFetch: (options) async => _jsonResponse({
-            'id': 'u_1',
-            'email': 'shohrux@startup.uz',
-            'name': 'Shohrux',
+            'access_token': 'jwt_access',
+            'refresh_token': 'jwt_refresh',
+            'user': {
+              'id': 'u_1',
+              'email': 'shohrux@startup.uz',
+              'name': 'Shohrux',
+            },
           }),
         );
         final client = createTestClient(adapter, accessToken: null, orgId: null);
         final dataSource = AuthRemoteDataSourceImpl(client: client);
 
-        final user = await dataSource.login(
+        final result = await dataSource.login(
           email: 'shohrux@startup.uz',
           password: 'password123',
         );
 
         expect(adapter.lastRequestOptions?.method, 'POST');
         expect(adapter.lastRequestOptions?.path, ApiEndpoints.login);
-        expect(user.id, 'u_1');
-        expect(user.email, 'shohrux@startup.uz');
-        expect(user.name, 'Shohrux');
+        expect(result.user.id, 'u_1');
+        expect(result.user.email, 'shohrux@startup.uz');
+        expect(result.user.name, 'Shohrux');
+        expect(result.tokens.accessToken, 'jwt_access');
+        expect(result.tokens.refreshToken, 'jwt_refresh');
       },
     );
 

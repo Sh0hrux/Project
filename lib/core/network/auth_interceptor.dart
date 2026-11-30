@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:startup_app/core/network/token_refresher.dart';
 import 'package:startup_app/core/storage/organization_storage.dart';
 import 'package:startup_app/core/storage/token_storage.dart';
+import 'package:startup_app/core/utils/jwt_validator.dart';
 
 class AuthInterceptor extends Interceptor {
   final TokenStorage tokenStorage;
@@ -87,11 +88,15 @@ class AuthInterceptor extends Interceptor {
         return null;
       }
 
-      final newAccessToken = await tokenRefresher.refresh(refreshToken);
-      if (newAccessToken != null && newAccessToken.isNotEmpty) {
-        await tokenStorage.saveTokens(newAccessToken, refreshToken);
-        completer.complete(newAccessToken);
-        return newAccessToken;
+      final result = await tokenRefresher.refresh(refreshToken);
+      if (result != null && JwtValidator.isValid(result.accessToken)) {
+        final nextRefreshToken =
+            (result.refreshToken != null && result.refreshToken!.isNotEmpty)
+                ? result.refreshToken!
+                : refreshToken;
+        await tokenStorage.saveTokens(result.accessToken, nextRefreshToken);
+        completer.complete(result.accessToken);
+        return result.accessToken;
       }
 
       await _clearSessionAndNotify();

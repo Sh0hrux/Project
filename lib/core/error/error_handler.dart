@@ -57,6 +57,9 @@ class ErrorHandler {
     if (exception is UnauthorizedException) {
       return UnauthorizedFailure(message: exception.message);
     }
+    if (exception is InvalidTokenException) {
+      return InvalidTokenFailure(message: exception.message);
+    }
     if (exception is NetworkException) {
       return NetworkFailure(message: exception.message);
     }

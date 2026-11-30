@@ -1,6 +1,9 @@
 import 'package:startup_app/core/error/error_handler.dart';
+import 'package:startup_app/core/error/failures.dart';
+import 'package:startup_app/core/network/token_refresher.dart';
 import 'package:startup_app/core/storage/organization_storage.dart';
 import 'package:startup_app/core/storage/token_storage.dart';
+import 'package:startup_app/core/utils/jwt_validator.dart';
 import 'package:startup_app/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:startup_app/features/auth/domain/entities/user_entity.dart';
 import 'package:startup_app/features/auth/domain/repositories/auth_repository.dart';
@@ -9,11 +12,13 @@ class AuthRepositoryImpl implements AuthRepository {
   final AuthRemoteDataSource remoteDataSource;
   final TokenStorage? tokenStorage;
   final OrganizationStorage? organizationStorage;
+  final TokenRefresher? tokenRefresher;
 
   AuthRepositoryImpl({
     required this.remoteDataSource,
     this.tokenStorage,
     this.organizationStorage,
+    this.tokenRefresher,
   });
 
   @override
@@ -22,12 +27,19 @@ class AuthRepositoryImpl implements AuthRepository {
     required String password,
   }) async {
     try {
-      final user = await remoteDataSource.login(email: email, password: password);
-      await tokenStorage?.saveTokens(
-        'access_token_placeholder',
-        'refresh_token_placeholder',
+      final result = await remoteDataSource.login(
+        email: email,
+        password: password,
       );
-      return user;
+      if (!JwtValidator.isValid(result.tokens.accessToken) ||
+          result.tokens.refreshToken.isEmpty) {
+        throw const InvalidTokenFailure();
+      }
+      await tokenStorage?.saveTokens(
+        result.tokens.accessToken,
+        result.tokens.refreshToken,
+      );
+      return result.user;
     } catch (e) {
       throw ErrorHandler.handleException(e);
     }
@@ -48,10 +60,45 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<UserEntity?> getCurrentUser() async {
     try {
+      if (tokenStorage != null) {
+        final accessToken = await tokenStorage!.getAccessToken();
+        if (!JwtValidator.isValid(accessToken)) {
+          final refreshToken = await tokenStorage!.getRefreshToken();
+          if (refreshToken == null ||
+              refreshToken.isEmpty ||
+              tokenRefresher == null) {
+            await _clearSession();
+            return null;
+          }
+
+          final refreshResult = await tokenRefresher!.refresh(refreshToken);
+          if (refreshResult == null ||
+              !JwtValidator.isValid(refreshResult.accessToken)) {
+            await _clearSession();
+            return null;
+          }
+
+          final nextRefreshToken = (refreshResult.refreshToken != null &&
+                  refreshResult.refreshToken!.isNotEmpty)
+              ? refreshResult.refreshToken!
+              : refreshToken;
+          await tokenStorage!.saveTokens(
+            refreshResult.accessToken,
+            nextRefreshToken,
+          );
+        }
+      }
+
       return await remoteDataSource.getCurrentUser();
     } catch (_) {
+      await _clearSession();
       return null;
     }
+  }
+
+  Future<void> _clearSession() async {
+    await tokenStorage?.clear();
+    await organizationStorage?.clear();
   }
 
   @override

@@ -52,6 +52,7 @@ void main() {
       remoteDataSource: AuthRemoteDataSourceImpl(client: dioClient),
       tokenStorage: tokenStorage,
       organizationStorage: organizationStorage,
+      tokenRefresher: dioClient.authInterceptor.tokenRefresher,
     );
     profileRemoteDataSource = ProfileRemoteDataSourceImpl(client: dioClient);
     organizationRemoteDataSource = OrganizationRemoteDataSourceImpl(
