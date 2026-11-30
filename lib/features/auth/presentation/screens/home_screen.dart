@@ -12,9 +12,6 @@ class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   void _onLogout(BuildContext context) {
-    try {
-      context.read<OrganizationBloc>().add(const ClearOrganizationEvent());
-    } catch (_) {}
     context.read<AuthBloc>().add(const LogoutRequestedEvent());
   }
 
@@ -30,12 +27,7 @@ class HomeScreen extends StatelessWidget {
       selectedOrg = null;
     }
 
-    return BlocConsumer<AuthBloc, AuthState>(
-      listener: (context, state) {
-        if (state.status == AuthStatus.unauthenticated) {
-          context.go('/login');
-        }
-      },
+    return BlocBuilder<AuthBloc, AuthState>(
       builder: (context, state) {
         final user = state.user;
 

@@ -6,6 +6,7 @@ import 'package:startup_app/core/bloc/app_bloc_observer.dart';
 import 'package:startup_app/core/config/app_config.dart';
 import 'package:startup_app/core/network/api_endpoints.dart';
 import 'package:startup_app/core/network/dio_client.dart';
+import 'package:startup_app/core/network/session_manager.dart';
 import 'package:startup_app/core/storage/organization_storage.dart';
 import 'package:startup_app/core/storage/token_storage.dart';
 import 'package:startup_app/core/theme/theme_cubit.dart';
@@ -40,10 +41,15 @@ void main() {
 
   Bloc.observer = AppBlocObserver();
 
+  final sessionManager = SessionManager();
   final tokenStorage = SecureTokenStorage();
   final organizationStorage = SharedPreferencesOrganizationStorage();
 
   late final AuthBloc authBloc;
+  late final ForgotPasswordBloc forgotPasswordBloc;
+  late final ProfileBloc profileBloc;
+  late final OrganizationBloc organizationBloc;
+
   late final AuthRepository authRepository;
   late final ProfileRemoteDataSource profileRemoteDataSource;
   late final OrganizationRemoteDataSource organizationRemoteDataSource;
@@ -59,8 +65,12 @@ void main() {
     final dioClient = DioClient(
       tokenStorage: tokenStorage,
       organizationStorage: organizationStorage,
+      sessionManager: sessionManager,
       onUnauthorized: () {
         authBloc.add(const LogoutRequestedEvent());
+      },
+      onOrganizationAccessDenied: () {
+        organizationBloc.add(const ClearOrganizationEvent());
       },
     );
     authRepository = AuthRepositoryImpl(
@@ -75,13 +85,32 @@ void main() {
     );
   }
 
-  authBloc = AuthBloc(authRepository: authRepository);
   final profileRepository = ProfileRepositoryImpl(
     remoteDataSource: profileRemoteDataSource,
   );
   final organizationRepository = OrganizationRepositoryImpl(
     remoteDataSource: organizationRemoteDataSource,
   );
+
+  profileBloc = ProfileBloc(profileRepository: profileRepository);
+  forgotPasswordBloc = ForgotPasswordBloc(authRepository: authRepository);
+  organizationBloc = OrganizationBloc(
+    organizationRepository: organizationRepository,
+    organizationStorage: organizationStorage,
+    sessionManager: sessionManager,
+    onOrganizationChanged: () {
+      profileBloc.add(const ResetProfileEvent());
+    },
+  );
+  authBloc = AuthBloc(
+    authRepository: authRepository,
+    sessionManager: sessionManager,
+    onLoggedOut: () {
+      profileBloc.add(const ResetProfileEvent());
+      organizationBloc.add(const ResetOrganizationsEvent());
+      forgotPasswordBloc.add(const ResetForgotPasswordFlowEvent());
+    },
+  )..add(const SessionCheckRequestedEvent());
 
   runApp(
     MultiBlocProvider(
@@ -90,16 +119,13 @@ void main() {
           create: (context) => authBloc,
         ),
         BlocProvider<ForgotPasswordBloc>(
-          create: (context) => ForgotPasswordBloc(authRepository: authRepository),
+          create: (context) => forgotPasswordBloc,
         ),
         BlocProvider<ProfileBloc>(
-          create: (context) => ProfileBloc(profileRepository: profileRepository),
+          create: (context) => profileBloc,
         ),
         BlocProvider<OrganizationBloc>(
-          create: (context) => OrganizationBloc(
-            organizationRepository: organizationRepository,
-            organizationStorage: organizationStorage,
-          )..add(const LoadOrganizationsEvent()),
+          create: (context) => organizationBloc,
         ),
         BlocProvider<ThemeCubit>(
           create: (context) => ThemeCubit(),

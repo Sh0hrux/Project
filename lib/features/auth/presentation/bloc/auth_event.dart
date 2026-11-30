@@ -7,7 +7,11 @@ abstract class AuthEvent extends Equatable {
   List<Object?> get props => [];
 }
 
-class CheckAuthStatusEvent extends AuthEvent {
+class SessionCheckRequestedEvent extends AuthEvent {
+  const SessionCheckRequestedEvent();
+}
+
+class CheckAuthStatusEvent extends SessionCheckRequestedEvent {
   const CheckAuthStatusEvent();
 }
 

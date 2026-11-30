@@ -24,21 +24,32 @@ class App extends StatefulWidget {
 }
 
 class _AppState extends State<App> {
+  late final AuthBloc _authBloc;
+  OrganizationBloc? _organizationBloc;
   late final GoRouter _router;
 
   @override
   void initState() {
     super.initState();
-    final bloc = widget.authBloc ?? context.read<AuthBloc>();
-    OrganizationBloc? orgBloc = widget.organizationBloc;
-    if (orgBloc == null) {
+    _authBloc = widget.authBloc ?? context.read<AuthBloc>();
+    _organizationBloc = widget.organizationBloc;
+    if (_organizationBloc == null) {
       try {
-        orgBloc = context.read<OrganizationBloc>();
+        _organizationBloc = context.read<OrganizationBloc>();
       } catch (_) {
-        orgBloc = null;
+        _organizationBloc = null;
       }
     }
-    _router = AppRouter.createRouter(bloc, organizationBloc: orgBloc);
+
+    _router = AppRouter.createRouter(
+      _authBloc,
+      organizationBloc: _organizationBloc,
+    );
+
+    if (_authBloc.state.status == AuthStatus.initial &&
+        !_authBloc.hasCheckedSession) {
+      _authBloc.add(const SessionCheckRequestedEvent());
+    }
   }
 
   @override
@@ -54,13 +65,24 @@ class _AppState extends State<App> {
       }
     }
 
-    return MaterialApp.router(
-      title: 'Startup App',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: themeMode,
-      routerConfig: _router,
+    return BlocListener<AuthBloc, AuthState>(
+      bloc: _authBloc,
+      listenWhen: (prev, curr) => prev.status != curr.status,
+      listener: (context, state) {
+        if (state.status == AuthStatus.authenticated &&
+            _organizationBloc != null &&
+            _organizationBloc!.state.status == OrganizationStatus.initial) {
+          _organizationBloc!.add(const LoadOrganizationsEvent());
+        }
+      },
+      child: MaterialApp.router(
+        title: 'Startup App',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: themeMode,
+        routerConfig: _router,
+      ),
     );
   }
 }
