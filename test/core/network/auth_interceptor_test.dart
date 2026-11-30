@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -7,6 +8,7 @@ import 'package:startup_app/core/error/exceptions.dart';
 import 'package:startup_app/core/network/api_endpoints.dart';
 import 'package:startup_app/core/network/auth_interceptor.dart';
 import 'package:startup_app/core/network/dio_client.dart';
+import 'package:startup_app/core/network/session_manager.dart';
 import 'package:startup_app/core/network/token_refresher.dart';
 import 'package:startup_app/core/storage/organization_storage.dart';
 import 'package:startup_app/core/storage/token_storage.dart';
@@ -428,6 +430,200 @@ void main() {
       await clientWithoutRotation.get('/protected');
       expect(await fakeStorage.getAccessToken(), nextAccess);
       expect(await fakeStorage.getRefreshToken(), 'existing_refresh_token');
+    });
+
+    test('8. Logout va refresh bir vaqtda bo\'lsa refresh natijasi saqlanmaydi va qayta urinilmaydi', () async {
+      await fakeStorage.saveTokens('expired_access', 'valid_refresh_token');
+      final sessionManager = SessionManager();
+      final refreshCompleter = Completer<TokenRefreshResult?>();
+      var retryCount = 0;
+
+      final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.baseUrl))
+        ..httpClientAdapter = _FakeHttpClientAdapter((options) async {
+          if (options.extra['retried'] == true) {
+            retryCount++;
+          }
+          return ResponseBody.fromString(
+            jsonEncode({'message': 'Unauthorized'}),
+            401,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        });
+
+      final client = DioClient(
+        dio: dio,
+        tokenStorage: fakeStorage,
+        organizationStorage: fakeOrgStorage,
+        sessionManager: sessionManager,
+        tokenRefresher: _CountingTokenRefresher((_) => refreshCompleter.future),
+      );
+
+      final requestFuture = client.get('/protected');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      // Refresh kutilayotganda logout yuz beradi (epoch oshadi, storage tozalanadi)
+      sessionManager.advanceEpoch('Logout');
+      await fakeStorage.clear();
+
+      refreshCompleter.complete(
+        TokenRefreshResult(
+          accessToken: MockJwtHelper.createToken(subject: 'stale_user'),
+          refreshToken: 'stale_refresh',
+        ),
+      );
+
+      await expectLater(requestFuture, throwsA(isA<ServerException>()));
+      expect(await fakeStorage.getAccessToken(), isNull);
+      expect(await fakeStorage.getRefreshToken(), isNull);
+      expect(retryCount, 0);
+    });
+
+    test('9. Tashkilot almashtirilganda eski javob tashlab yuboriladi va qayta urinish eski ID bilan ketmaydi', () async {
+      // A) Eski javob tashlab yuboriladi
+      await fakeStorage.saveTokens('valid_access', 'valid_refresh');
+      await fakeOrgStorage.saveOrganizationId('org_1');
+      final sessionManager = SessionManager();
+      final adapterCompleter = Completer<ResponseBody>();
+
+      final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.baseUrl))
+        ..httpClientAdapter = _FakeHttpClientAdapter(
+          (_) => adapterCompleter.future,
+        );
+
+      final client = DioClient(
+        dio: dio,
+        tokenStorage: fakeStorage,
+        organizationStorage: fakeOrgStorage,
+        sessionManager: sessionManager,
+        tokenRefresher: _CountingTokenRefresher((_) async => null),
+      );
+
+      final pendingResponse = client.get('/profile');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      // So'rov ketayotganda tashkilot almashtiriladi
+      await fakeOrgStorage.saveOrganizationId('org_2');
+      sessionManager.advanceEpoch('Switch org');
+
+      adapterCompleter.complete(
+        ResponseBody.fromString(
+          jsonEncode({'name': 'Old Org Data'}),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        ),
+      );
+
+      await expectLater(pendingResponse, throwsA(isA<ServerException>()));
+
+      // B) 401 dan keyin tashkilot o'zgargan bo'lsa eski ID bilan qayta urinilmaydi
+      await fakeOrgStorage.saveOrganizationId('org_1');
+      final sessionManager2 = SessionManager();
+      final refreshGate = Completer<TokenRefreshResult?>();
+      final observedRetryOrgIds = <String?>[];
+
+      final dio2 = Dio(BaseOptions(baseUrl: ApiEndpoints.baseUrl))
+        ..httpClientAdapter = _FakeHttpClientAdapter((options) async {
+          if (options.extra['retried'] == true) {
+            observedRetryOrgIds
+                .add(options.headers['X-Organization-Id']?.toString());
+          }
+          return ResponseBody.fromString(
+            jsonEncode({'message': 'Expired'}),
+            401,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        });
+
+      final client2 = DioClient(
+        dio: dio2,
+        tokenStorage: fakeStorage,
+        organizationStorage: fakeOrgStorage,
+        sessionManager: sessionManager2,
+        tokenRefresher: _CountingTokenRefresher((_) => refreshGate.future),
+      );
+
+      final req2 = client2.get('/tasks');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await fakeOrgStorage.saveOrganizationId('org_2');
+      refreshGate.complete(
+        TokenRefreshResult(accessToken: MockJwtHelper.createToken()),
+      );
+
+      await expectLater(req2, throwsA(isA<UnauthorizedException>()));
+      expect(observedRetryOrgIds, isEmpty);
+    });
+
+    test('10. Login/logout 401 refresh yoki logout tsiklini boshlamaydi; 403 da tashkilot tozalanadi', () async {
+      await fakeStorage.saveTokens('expired_access', 'valid_refresh');
+      await fakeOrgStorage.saveOrganizationId('org_1');
+      var unauthorizedCount = 0;
+      var orgDeniedCount = 0;
+      final refresher = _CountingTokenRefresher(
+        (_) async => TokenRefreshResult(accessToken: MockJwtHelper.createToken()),
+      );
+
+      final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.baseUrl))
+        ..httpClientAdapter = _FakeHttpClientAdapter((options) async {
+          if (options.path == '/forbidden') {
+            return ResponseBody.fromString(
+              jsonEncode({'message': 'Forbidden'}),
+              403,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+          return ResponseBody.fromString(
+            jsonEncode({'message': 'Unauthorized'}),
+            401,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        });
+
+      final client = DioClient(
+        dio: dio,
+        tokenStorage: fakeStorage,
+        organizationStorage: fakeOrgStorage,
+        tokenRefresher: refresher,
+        onUnauthorized: () => unauthorizedCount++,
+        onOrganizationAccessDenied: () => orgDeniedCount++,
+      );
+
+      await expectLater(
+        client.post(ApiEndpoints.login, data: {'email': 'a@b.uz'}),
+        throwsA(isA<UnauthorizedException>()),
+      );
+      await expectLater(
+        client.post(ApiEndpoints.logout),
+        throwsA(isA<UnauthorizedException>()),
+      );
+      expect(refresher.callCount, 0);
+      expect(unauthorizedCount, 0);
+
+      // Refresh 401 -> 1 marta logout, qayta refresh yo'q
+      await expectLater(
+        client.post(ApiEndpoints.refreshToken),
+        throwsA(isA<UnauthorizedException>()),
+      );
+      expect(refresher.callCount, 0);
+      expect(unauthorizedCount, 1);
+
+      // 403 tashkilotga ruxsat yo'q -> tashkilot tozalanadi
+      await fakeOrgStorage.saveOrganizationId('org_1');
+      await expectLater(
+        client.get('/forbidden'),
+        throwsA(isA<ServerException>()),
+      );
+      expect(await fakeOrgStorage.getOrganizationId(), isNull);
+      expect(orgDeniedCount, 1);
     });
   });
 }
