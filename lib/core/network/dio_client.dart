@@ -4,12 +4,14 @@ import 'package:startup_app/core/error/exceptions.dart';
 import 'package:startup_app/core/network/api_endpoints.dart';
 import 'package:startup_app/core/network/auth_interceptor.dart';
 import 'package:startup_app/core/network/logging_interceptor.dart';
+import 'package:startup_app/core/network/session_manager.dart';
 import 'package:startup_app/core/network/token_refresher.dart';
 import 'package:startup_app/core/storage/organization_storage.dart';
 import 'package:startup_app/core/storage/token_storage.dart';
 
 class DioClient {
   final Dio _dio;
+  final SessionManager sessionManager;
   late final AuthInterceptor authInterceptor;
   final LoggingInterceptor loggingInterceptor;
 
@@ -18,9 +20,11 @@ class DioClient {
     TokenStorage? tokenStorage,
     OrganizationStorage? organizationStorage,
     TokenRefresher? tokenRefresher,
+    SessionManager? sessionManager,
     AuthInterceptor? authInterceptor,
     LoggingInterceptor? loggingInterceptor,
     VoidCallback? onUnauthorized,
+    VoidCallback? onOrganizationAccessDenied,
   })  : _dio = dio ??
             Dio(
               BaseOptions(
@@ -33,13 +37,16 @@ class DioClient {
                 },
               ),
             ),
+        sessionManager = sessionManager ?? SessionManager(),
         loggingInterceptor = loggingInterceptor ?? LoggingInterceptor() {
     this.authInterceptor = authInterceptor ??
         AuthInterceptor(
           tokenStorage: tokenStorage ?? SecureTokenStorage(),
           tokenRefresher: tokenRefresher ?? DioTokenRefresher(),
           organizationStorage: organizationStorage,
+          sessionManager: this.sessionManager,
           onUnauthorized: onUnauthorized,
+          onOrganizationAccessDenied: onOrganizationAccessDenied,
           dio: _dio,
         );
     this.authInterceptor.dio ??= _dio;
@@ -55,12 +62,14 @@ class DioClient {
     String path, {
     Map<String, dynamic>? queryParameters,
     Options? options,
+    CancelToken? cancelToken,
   }) async {
     try {
       final response = await _dio.get<T>(
         path,
         queryParameters: queryParameters,
         options: options,
+        cancelToken: cancelToken ?? sessionManager.currentCancelToken,
       );
       return response;
     } on DioException catch (e) {
@@ -77,6 +86,7 @@ class DioClient {
     dynamic data,
     Map<String, dynamic>? queryParameters,
     Options? options,
+    CancelToken? cancelToken,
   }) async {
     try {
       final response = await _dio.post<T>(
@@ -84,6 +94,7 @@ class DioClient {
         data: data,
         queryParameters: queryParameters,
         options: options,
+        cancelToken: cancelToken ?? sessionManager.currentCancelToken,
       );
       return response;
     } on DioException catch (e) {
@@ -100,6 +111,7 @@ class DioClient {
     dynamic data,
     Map<String, dynamic>? queryParameters,
     Options? options,
+    CancelToken? cancelToken,
   }) async {
     try {
       final response = await _dio.put<T>(
@@ -107,6 +119,7 @@ class DioClient {
         data: data,
         queryParameters: queryParameters,
         options: options,
+        cancelToken: cancelToken ?? sessionManager.currentCancelToken,
       );
       return response;
     } on DioException catch (e) {
