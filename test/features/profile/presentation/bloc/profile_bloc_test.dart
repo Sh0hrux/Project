@@ -83,5 +83,16 @@ void main() {
         ),
       ],
     );
+
+    blocTest<ProfileBloc, ProfileState>(
+      '4. ResetProfileEvent tashkilot almashtirilganda avvalgi profil keshini tozalaydi',
+      build: () => ProfileBloc(profileRepository: mockProfileRepository),
+      seed: () => const ProfileState(
+        status: ProfileStatus.loaded,
+        profile: testProfile,
+      ),
+      act: (bloc) => bloc.add(const ResetProfileEvent()),
+      expect: () => [const ProfileState()],
+    );
   });
 }
