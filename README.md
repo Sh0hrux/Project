@@ -1,5 +1,7 @@
 # startup_app
 
+![CI](https://github.com/Sh0hrux/Project/actions/workflows/ci.yml/badge.svg)
+
 Startup loyiha uchun Flutter ilovasi: Feature-first Clean Architecture, BLoC state management, GoRouter deklarativ marshrutlash, Material 3 dizayn tizimi, Dio asosidagi API mijoz va xavfsiz sessiya boshqaruvi.
 
 ## Asosiy funksiyalar
@@ -99,3 +101,26 @@ Kutiladigan API endpointlar (`ApiEndpoints`):
 | Yangi parol o'rnatish | `POST` | `/auth/reset-password` | `email`, `code`, `new_password` |
 | Profilni olish / yangilash | `GET` / `PUT` | `/auth/profile` | `Authorization`, `X-Organization-Id` |
 | Tashkilotlar ro'yxati | `GET` | `/organizations` | `Authorization`, `X-Organization-Id` |
+
+## Haqiqiy backend integratsiya testi
+
+`@Tags(['backend'])` tegidagi integratsiya testi faqat server manzili va test hisob ma'lumotlari berilganda ishlaydi (aks holda avtomatik `skip` qilinadi):
+
+```bash
+flutter test --tags backend \
+  --dart-define=API_BASE_URL=https://api.example.com/v1 \
+  --dart-define=TEST_EMAIL=user@example.com \
+  --dart-define=TEST_PASSWORD=your_password
+```
+
+Oddiy birlik va vidjet testlarini backend'siz ishga tushirish:
+
+```bash
+flutter test --exclude-tags backend
+```
+
+## Release build va imzo (CI/CD)
+
+- Hozirgi `android/app/build.gradle.kts` konfiguratsiyasida release APK vaqtincha Android debug kaliti (`signingConfig = signingConfigs.getByName("debug")`) bilan imzolanadi; loyihaga hech qanday keystore commit qilinmaydi.
+- Production release uchun haqiqiy keystore keyinroq GitHub Secrets orqali ulanadi.
+- GitHub Actions (`.github/workflows/ci.yml`) `main` branchdagi push va PR larda `flutter analyze`, `flutter test --exclude-tags backend` va `flutter build apk --release` qadamlarini bajaradi.
