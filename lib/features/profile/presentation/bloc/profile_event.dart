@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:startup_app/core/utils/sensitive_data_masker.dart';
 
 abstract class ProfileEvent extends Equatable {
   const ProfileEvent();
@@ -18,6 +19,9 @@ class UpdateProfileEvent extends ProfileEvent {
 
   @override
   List<Object?> get props => [name];
+
+  @override
+  String toString() => 'UpdateProfileEvent(name: ${SensitiveDataMasker.mask})';
 }
 
 class ResetProfileEvent extends ProfileEvent {

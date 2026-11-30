@@ -1,14 +1,19 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:startup_app/core/utils/sensitive_data_masker.dart';
+
+BlocObserver? buildAppBlocObserver({required bool isReleaseMode}) {
+  return isReleaseMode ? null : AppBlocObserver();
+}
 
 class AppBlocObserver extends BlocObserver {
   @override
   void onChange(BlocBase bloc, Change change) {
     super.onChange(bloc, change);
     if (kDebugMode) {
-      debugPrint(
-        '[Bloc Change] ${bloc.runtimeType}: ${change.currentState} -> ${change.nextState}',
-      );
+      final current = SensitiveDataMasker.maskText(change.currentState.toString());
+      final next = SensitiveDataMasker.maskText(change.nextState.toString());
+      debugPrint('[Bloc Change] ${bloc.runtimeType}: $current -> $next');
     }
   }
 
@@ -16,7 +21,8 @@ class AppBlocObserver extends BlocObserver {
   void onError(BlocBase bloc, Object error, StackTrace stackTrace) {
     super.onError(bloc, error, stackTrace);
     if (kDebugMode) {
-      debugPrint('[Bloc Error] ${bloc.runtimeType}: $error');
+      final maskedError = SensitiveDataMasker.maskText(error.toString());
+      debugPrint('[Bloc Error] ${bloc.runtimeType}: $maskedError');
     }
   }
 
@@ -24,9 +30,9 @@ class AppBlocObserver extends BlocObserver {
   void onTransition(Bloc bloc, Transition transition) {
     super.onTransition(bloc, transition);
     if (kDebugMode) {
-      debugPrint(
-        '[Bloc Transition] ${bloc.runtimeType}: ${transition.event} -> ${transition.nextState}',
-      );
+      final event = SensitiveDataMasker.maskText(transition.event.toString());
+      final next = SensitiveDataMasker.maskText(transition.nextState.toString());
+      debugPrint('[Bloc Transition] ${bloc.runtimeType}: $event -> $next');
     }
   }
 }

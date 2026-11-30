@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:startup_app/core/utils/sensitive_data_masker.dart';
 import 'package:startup_app/features/auth/domain/entities/user_entity.dart';
 
 enum AuthStatus { initial, loading, authenticated, unauthenticated, failure }
@@ -29,4 +30,8 @@ class AuthState extends Equatable {
 
   @override
   List<Object?> get props => [status, user, errorMessage];
+
+  @override
+  String toString() =>
+      'AuthState(status: $status, user: $user, errorMessage: ${errorMessage == null ? null : SensitiveDataMasker.maskText(errorMessage!)})';
 }

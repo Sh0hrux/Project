@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:startup_app/core/utils/sensitive_data_masker.dart';
 
 abstract class AuthEvent extends Equatable {
   const AuthEvent();
@@ -25,7 +26,8 @@ class LoginRequestedEvent extends AuthEvent {
   List<Object?> get props => [email, password];
 
   @override
-  String toString() => 'LoginRequestedEvent(email: $email, password: ***MASKED***)';
+  String toString() =>
+      'LoginRequestedEvent(email: ${SensitiveDataMasker.mask}, password: ${SensitiveDataMasker.mask})';
 }
 
 class LogoutRequestedEvent extends AuthEvent {

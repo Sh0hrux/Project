@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:startup_app/core/utils/sensitive_data_masker.dart';
 
 class UserProfile extends Equatable {
   final String id;
@@ -29,4 +30,8 @@ class UserProfile extends Equatable {
 
   @override
   List<Object?> get props => [id, name, email, avatarUrl];
+
+  @override
+  String toString() =>
+      'UserProfile(id: $id, name: ${SensitiveDataMasker.mask}, email: ${SensitiveDataMasker.mask})';
 }
