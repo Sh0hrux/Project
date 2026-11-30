@@ -9,11 +9,22 @@ import 'package:startup_app/core/network/token_refresher.dart';
 import 'package:startup_app/core/storage/organization_storage.dart';
 import 'package:startup_app/core/storage/token_storage.dart';
 
+List<Interceptor> buildDioInterceptors({
+  required AuthInterceptor authInterceptor,
+  LoggingInterceptor? loggingInterceptor,
+  required bool isReleaseMode,
+}) {
+  return [
+    authInterceptor,
+    if (!isReleaseMode) loggingInterceptor ?? LoggingInterceptor(),
+  ];
+}
+
 class DioClient {
   final Dio _dio;
   final SessionManager sessionManager;
   late final AuthInterceptor authInterceptor;
-  final LoggingInterceptor loggingInterceptor;
+  final LoggingInterceptor? loggingInterceptor;
 
   DioClient({
     Dio? dio,
@@ -25,6 +36,7 @@ class DioClient {
     LoggingInterceptor? loggingInterceptor,
     VoidCallback? onUnauthorized,
     VoidCallback? onOrganizationAccessDenied,
+    bool isReleaseMode = kReleaseMode,
   })  : _dio = dio ??
             Dio(
               BaseOptions(
@@ -38,7 +50,8 @@ class DioClient {
               ),
             ),
         sessionManager = sessionManager ?? SessionManager(),
-        loggingInterceptor = loggingInterceptor ?? LoggingInterceptor() {
+        loggingInterceptor =
+            isReleaseMode ? null : (loggingInterceptor ?? LoggingInterceptor()) {
     this.authInterceptor = authInterceptor ??
         AuthInterceptor(
           tokenStorage: tokenStorage ?? SecureTokenStorage(),
@@ -50,10 +63,13 @@ class DioClient {
           dio: _dio,
         );
     this.authInterceptor.dio ??= _dio;
-    _dio.interceptors.addAll([
-      this.authInterceptor,
-      this.loggingInterceptor,
-    ]);
+    _dio.interceptors.addAll(
+      buildDioInterceptors(
+        authInterceptor: this.authInterceptor,
+        loggingInterceptor: this.loggingInterceptor,
+        isReleaseMode: isReleaseMode,
+      ),
+    );
   }
 
   Dio get dio => _dio;

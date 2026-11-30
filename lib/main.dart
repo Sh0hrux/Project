@@ -39,7 +39,10 @@ void main() {
     return;
   }
 
-  Bloc.observer = AppBlocObserver();
+  final blocObserver = buildAppBlocObserver(isReleaseMode: kReleaseMode);
+  if (blocObserver != null) {
+    Bloc.observer = blocObserver;
+  }
 
   final sessionManager = SessionManager();
   final tokenStorage = SecureTokenStorage();
