@@ -64,11 +64,15 @@ void main() {
     );
 
     blocTest<OrganizationBloc, OrganizationState>(
-      '2. SelectOrganizationEvent tashkilotni tanlaydi va storage ga saqlaydi',
-      build: () => OrganizationBloc(
-        organizationRepository: mockRepository,
-        organizationStorage: fakeStorage,
-      ),
+      '2. SelectOrganizationEvent tashkilotni backend orqali almashtiradi va storage ga saqlaydi',
+      build: () {
+        when(() => mockRepository.switchOrganization('org_1'))
+            .thenAnswer((_) async => orgs[0]);
+        return OrganizationBloc(
+          organizationRepository: mockRepository,
+          organizationStorage: fakeStorage,
+        );
+      },
       seed: () => const OrganizationState(
         status: OrganizationStatus.loaded,
         organizations: orgs,
@@ -83,6 +87,7 @@ void main() {
         ),
       ],
       verify: (_) async {
+        verify(() => mockRepository.switchOrganization('org_1')).called(1);
         expect(await fakeStorage.getOrganizationId(), 'org_1');
       },
     );
@@ -186,11 +191,13 @@ void main() {
     );
 
     test(
-      '7. Tashkilot almashtirilganda epoch oshadi va onOrganizationChanged chaqiriladi',
+      '7. Tashkilot almashtirilganda backend switch chaqiriladi, epoch oshadi va onOrganizationChanged ishlaydi',
       () async {
         await fakeStorage.saveOrganizationId('org_1');
         final sessionManager = SessionManager();
         var changedCount = 0;
+        when(() => mockRepository.switchOrganization('org_2'))
+            .thenAnswer((_) async => orgs[1]);
 
         final bloc = OrganizationBloc(
           organizationRepository: mockRepository,
@@ -209,11 +216,45 @@ void main() {
         bloc.add(SelectOrganizationEvent(organization: orgs[1]));
         await Future<void>.delayed(const Duration(milliseconds: 20));
 
+        verify(() => mockRepository.switchOrganization('org_2')).called(1);
         expect(bloc.state.selectedOrganization, orgs[1]);
         expect(await fakeStorage.getOrganizationId(), 'org_2');
         expect(sessionManager.epoch, 1);
         expect(changedCount, 1);
         await bloc.close();
+      },
+    );
+
+    blocTest<OrganizationBloc, OrganizationState>(
+      '8. Backend switchOrganization 404/403 qaytarsa tashkilot almashtirilmaydi va storage o\'zgarmaydi',
+      build: () {
+        when(() => mockRepository.switchOrganization('org_2')).thenThrow(
+          const ServerFailure(
+            message: "So'ralgan ma'lumot topilmadi",
+            statusCode: 404,
+          ),
+        );
+        return OrganizationBloc(
+          organizationRepository: mockRepository,
+          organizationStorage: fakeStorage,
+        );
+      },
+      seed: () => OrganizationState(
+        status: OrganizationStatus.loaded,
+        organizations: orgs,
+        selectedOrganization: orgs[0],
+      ),
+      act: (bloc) => bloc.add(SelectOrganizationEvent(organization: orgs[1])),
+      expect: () => [
+        OrganizationState(
+          status: OrganizationStatus.failure,
+          organizations: orgs,
+          selectedOrganization: orgs[0],
+          errorMessage: "So'ralgan ma'lumot topilmadi",
+        ),
+      ],
+      verify: (_) async {
+        expect(await fakeStorage.getOrganizationId(), isNull);
       },
     );
   });

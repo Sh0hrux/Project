@@ -14,6 +14,7 @@ import 'package:startup_app/features/organization/data/datasources/organization_
 import 'package:startup_app/features/organization/data/repositories/organization_repository_impl.dart';
 import 'package:startup_app/features/profile/data/datasources/profile_remote_data_source.dart';
 import 'package:startup_app/features/profile/data/repositories/profile_repository_impl.dart';
+import 'package:startup_app/features/tasks/data/datasources/task_remote_data_source.dart';
 
 class _FakeTokenStorage implements TokenStorage {
   final String? accessToken;
@@ -155,9 +156,17 @@ void main() {
 
         expect(adapter.lastRequestOptions?.method, 'POST');
         expect(adapter.lastRequestOptions?.path, ApiEndpoints.login);
-        expect(result.user.id, 'u_1');
-        expect(result.user.email, 'shohrux@startup.uz');
-        expect(result.user.name, 'Shohrux');
+        expect(
+          adapter.lastRequestOptions?.contentType,
+          Headers.formUrlEncodedContentType,
+        );
+        expect(adapter.lastRequestOptions?.data, {
+          'username': 'shohrux@startup.uz',
+          'password': 'password123',
+        });
+        expect(result.user?.id, 'u_1');
+        expect(result.user?.email, 'shohrux@startup.uz');
+        expect(result.user?.name, 'Shohrux');
         expect(result.tokens.accessToken, 'jwt_access');
         expect(result.tokens.refreshToken, 'jwt_refresh');
       },
@@ -319,6 +328,126 @@ void main() {
           dnsRepo.getProfile(),
           throwsA(isA<NetworkFailure>()),
         );
+      },
+    );
+
+    test(
+      '6. CRM FastAPI formati: MeResponse profil, switch-organization (int id), PATCH profile va Page[Task] to\'g\'ri o\'qiladi',
+      () async {
+        final adapter = _FakeHttpClientAdapter(
+          onFetch: (options) async {
+            if (options.path == ApiEndpoints.profile &&
+                options.method == 'GET') {
+              return _jsonResponse({
+                'user': {
+                  'id': 1,
+                  'name': 'Aziza Karimova',
+                  'email': 'admin@aiops.uz',
+                },
+                'organization': {
+                  'id': 1,
+                  'name': 'AI Ops',
+                  'slug': 'ai-ops',
+                  'role': 'admin',
+                },
+                'organizations': [
+                  {
+                    'id': 1,
+                    'name': 'AI Ops',
+                    'slug': 'ai-ops',
+                    'role': 'admin',
+                  },
+                ],
+                'membership': {
+                  'branch_id': 1,
+                  'department_id': 2,
+                  'dept': 'Boshqaruv',
+                  'manager_id': null,
+                },
+              });
+            }
+            if (options.path == ApiEndpoints.updateProfile &&
+                options.method == 'PATCH') {
+              return _jsonResponse({
+                'id': 1,
+                'name': 'Aziza Yangi',
+                'email': 'admin@aiops.uz',
+              });
+            }
+            if (options.path == ApiEndpoints.switchOrganization &&
+                options.method == 'POST') {
+              expect(options.data, {'organization_id': 2});
+              return _jsonResponse({
+                'user': {
+                  'id': 1,
+                  'name': 'Aziza Karimova',
+                  'email': 'admin@aiops.uz',
+                },
+                'organization': {
+                  'id': 2,
+                  'name': 'Beta Savdo',
+                  'slug': 'beta-savdo',
+                  'role': 'manager',
+                },
+                'organizations': [],
+              });
+            }
+            if (options.path == ApiEndpoints.tasks &&
+                options.method == 'GET') {
+              return _jsonResponse({
+                'items': [
+                  {
+                    'id': 10,
+                    'title': 'Oylik savdo hisoboti',
+                    'description': 'Hisobot tayyorlash',
+                    'assignee_id': 3,
+                    'assignee_name': 'Dilnoza Rahimova',
+                    'creator_id': 1,
+                    'creator_name': 'Aziza Karimova',
+                    'status': 'review',
+                    'priority': 'medium',
+                    'due': '2026-12-06',
+                    'note': null,
+                    'can': {
+                      'manage': true,
+                      'advance': ['done', 'in_progress'],
+                    },
+                  },
+                ],
+                'total': 1,
+                'page': 1,
+                'size': 50,
+                'pages': 1,
+              });
+            }
+            return _jsonResponse({}, statusCode: 404);
+          },
+        );
+        final client = createTestClient(adapter, orgId: '1');
+
+        final profileDs = ProfileRemoteDataSourceImpl(client: client);
+        final profile = await profileDs.getProfile();
+        expect(profile.id, '1');
+        expect(profile.name, 'Aziza Karimova');
+        expect(profile.organizationName, 'AI Ops');
+        expect(profile.role, 'admin');
+        expect(profile.department, 'Boshqaruv');
+
+        final updated = await profileDs.updateProfile(name: 'Aziza Yangi');
+        expect(updated.name, 'Aziza Yangi');
+
+        final orgDs = OrganizationRemoteDataSourceImpl(client: client);
+        final switched = await orgDs.switchOrganization('2');
+        expect(switched.id, '2');
+        expect(switched.name, 'Beta Savdo');
+        expect(switched.role, 'manager');
+
+        final taskDs = TaskRemoteDataSourceImpl(client: client);
+        final tasks = await taskDs.getTasks();
+        expect(tasks.length, 1);
+        expect(tasks.first.id, '10');
+        expect(tasks.first.title, 'Oylik savdo hisoboti');
+        expect(tasks.first.canAdvance, ['done', 'in_progress']);
       },
     );
   });

@@ -19,6 +19,10 @@ class _FakeOrgRepository implements OrganizationRepository {
   Future<List<Organization>> getOrganizations() async => const [
         Organization(id: 'org_1', name: 'TechCorp'),
       ];
+
+  @override
+  Future<Organization> switchOrganization(String organizationId) async =>
+      Organization(id: organizationId, name: 'TechCorp');
 }
 
 class _FakeOrgStorage implements OrganizationStorage {

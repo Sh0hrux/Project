@@ -14,6 +14,8 @@ import 'package:startup_app/features/organization/data/datasources/organization_
 import 'package:startup_app/features/organization/data/repositories/organization_repository_impl.dart';
 import 'package:startup_app/features/profile/data/datasources/profile_remote_data_source.dart';
 import 'package:startup_app/features/profile/data/repositories/profile_repository_impl.dart';
+import 'package:startup_app/features/tasks/data/datasources/task_remote_data_source.dart';
+import 'package:startup_app/features/tasks/data/repositories/task_repository_impl.dart';
 
 const String _apiBaseUrl = String.fromEnvironment('API_BASE_URL');
 const String _testEmail = String.fromEnvironment('TEST_EMAIL');
@@ -62,7 +64,7 @@ void main() {
       _testPassword.isNotEmpty;
 
   test(
-    'Haqiqiy backend oqimi: login, tashkilotlar, profil, logout',
+    'Haqiqiy backend oqimi: login, tashkilotlar, switch, profil, vazifalar, refresh, logout',
     () async {
       expect(
         AppConfigValidator.validateApiBaseUrl(
@@ -94,27 +96,48 @@ void main() {
       final profileRepo = ProfileRepositoryImpl(
         remoteDataSource: ProfileRemoteDataSourceImpl(client: dioClient),
       );
+      final taskRepo = TaskRepositoryImpl(
+        remoteDataSource: TaskRemoteDataSourceImpl(client: dioClient),
+      );
 
-      // 1. Login
+      // 1. Login (OAuth2 form -> TokenResponse -> GET /auth/me)
       final user = await authRepo.login(
         email: _testEmail,
         password: _testPassword,
       );
       expect(user.email, isNotEmpty);
       expect(JwtValidator.isValid(await tokenStorage.getAccessToken()), isTrue);
+      final initialRefresh = await tokenStorage.getRefreshToken();
+      expect(initialRefresh, isNotNull);
 
-      // 2. Tashkilotlar ro'yxati va tanlash
+      // 2. Tashkilotlar ro'yxati va switch-organization
       final orgs = await orgRepo.getOrganizations();
       expect(orgs, isNotEmpty);
-      await orgStorage.saveOrganizationId(orgs.first.id);
-      expect(await orgStorage.getOrganizationId(), orgs.first.id);
+      final switched = await orgRepo.switchOrganization(orgs.first.id);
+      expect(switched.id, orgs.first.id);
+      await orgStorage.saveOrganizationId(switched.id);
+      expect(await orgStorage.getOrganizationId(), switched.id);
 
-      // 3. Profil olish
+      // 3. Profil olish (GET /auth/me)
       final profile = await profileRepo.getProfile();
       expect(profile.id, isNotEmpty);
       expect(profile.email, isNotEmpty);
 
-      // 4. Logout
+      // 4. Vazifalar ro'yxati (GET /tasks/)
+      final tasks = await taskRepo.getTasks();
+      expect(tasks, isA<List>());
+
+      // 5. Refresh token rotation
+      final refreshed =
+          await dioClient.authInterceptor.tokenRefresher.refresh(initialRefresh!);
+      expect(refreshed, isNotNull);
+      expect(JwtValidator.isValid(refreshed!.accessToken), isTrue);
+      await tokenStorage.saveTokens(
+        refreshed.accessToken,
+        refreshed.refreshToken ?? initialRefresh,
+      );
+
+      // 6. Logout
       await authRepo.logout();
       expect(await tokenStorage.getAccessToken(), isNull);
       expect(await tokenStorage.getRefreshToken(), isNull);

@@ -67,5 +67,53 @@ void main() {
       expect(failure, isA<UnknownFailure>());
       expect(failure.message, 'Noma\'lum xatolik');
     });
+
+    test('5. FastAPI detail xato kodlari tushunarli o\'zbekcha xabarga aylanadi', () {
+      final invalidCreds = ErrorHandler.handleDioError(
+        DioException(
+          requestOptions: requestOptions,
+          type: DioExceptionType.badResponse,
+          response: Response(
+            requestOptions: requestOptions,
+            statusCode: 401,
+            data: {'detail': 'invalidCredentials'},
+          ),
+        ),
+      );
+      expect(invalidCreds, isA<UnauthorizedFailure>());
+      expect(invalidCreds.message, "Email yoki parol noto'g'ri");
+
+      final blocked = ErrorHandler.handleDioError(
+        DioException(
+          requestOptions: requestOptions,
+          type: DioExceptionType.badResponse,
+          response: Response(
+            requestOptions: requestOptions,
+            statusCode: 403,
+            data: {'detail': 'blocked'},
+          ),
+        ),
+      );
+      expect(blocked, isA<ServerFailure>());
+      expect(blocked.message, 'Hisobingiz bloklangan');
+
+      final weakPass = ErrorHandler.handleDioError(
+        DioException(
+          requestOptions: requestOptions,
+          type: DioExceptionType.badResponse,
+          response: Response(
+            requestOptions: requestOptions,
+            statusCode: 422,
+            data: {
+              'detail': [
+                {'loc': ['body', 'password'], 'msg': 'Value error, passwordWeak'},
+              ],
+            },
+          ),
+        ),
+      );
+      expect(weakPass, isA<ServerFailure>());
+      expect(weakPass.message, contains('kamida 8 belgi'));
+    });
   });
 }

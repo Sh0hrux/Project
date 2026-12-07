@@ -12,11 +12,17 @@ import 'package:startup_app/features/organization/presentation/bloc/organization
 import 'package:startup_app/features/organization/presentation/screens/organization_select_screen.dart';
 
 class _FakeOrgRepository implements OrganizationRepository {
+  static const _orgs = [
+    Organization(id: 'org_1', name: 'TechCorp'),
+    Organization(id: 'org_2', name: 'StartupHub'),
+  ];
+
   @override
-  Future<List<Organization>> getOrganizations() async => const [
-        Organization(id: 'org_1', name: 'TechCorp'),
-        Organization(id: 'org_2', name: 'StartupHub'),
-      ];
+  Future<List<Organization>> getOrganizations() async => _orgs;
+
+  @override
+  Future<Organization> switchOrganization(String organizationId) async =>
+      _orgs.firstWhere((o) => o.id == organizationId);
 }
 
 class _DelayedOrgStorage implements OrganizationStorage {

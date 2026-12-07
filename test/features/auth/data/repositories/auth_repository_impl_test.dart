@@ -238,5 +238,55 @@ void main() {
       expect(await tokenStorage.getAccessToken(), isNull);
       expect(await orgStorage.getOrganizationId(), isNull);
     });
+
+    test('5. FastAPI TokenResponse (user maydonisiz) kelganda token saqlanib GET /auth/me dan foydalanuvchi olinadi', () async {
+      final validAccess = MockJwtHelper.createToken(subject: '1');
+      final validRefresh = MockJwtHelper.createToken(
+        subject: '1',
+        expiresIn: const Duration(days: 7),
+      );
+      var meCalled = false;
+      final repo = createRepo((options) async {
+        if (options.path == ApiEndpoints.login) {
+          return _json({
+            'access_token': validAccess,
+            'refresh_token': validRefresh,
+            'token_type': 'bearer',
+            'expires_in': 900,
+          });
+        }
+        if (options.path == ApiEndpoints.me) {
+          meCalled = true;
+          expect(options.headers['Authorization'], 'Bearer $validAccess');
+          return _json({
+            'user': {
+              'id': 1,
+              'name': 'Aziza Karimova',
+              'email': 'admin@aiops.uz',
+            },
+            'organization': {
+              'id': 1,
+              'name': 'AI Ops',
+              'slug': 'ai-ops',
+              'role': 'admin',
+            },
+            'organizations': [],
+          });
+        }
+        return _json({}, statusCode: 404);
+      });
+
+      final user = await repo.login(
+        email: 'admin@aiops.uz',
+        password: 'Admin#2026',
+      );
+
+      expect(meCalled, isTrue);
+      expect(user.id, '1');
+      expect(user.email, 'admin@aiops.uz');
+      expect(user.name, 'Aziza Karimova');
+      expect(await tokenStorage.getAccessToken(), validAccess);
+      expect(await tokenStorage.getRefreshToken(), validRefresh);
+    });
   });
 }
