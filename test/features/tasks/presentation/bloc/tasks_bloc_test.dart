@@ -253,5 +253,106 @@ void main() {
       expect(find.text('Mijozlar bazasini yangilash'), findsOneWidget);
       expect(find.text('Dilnoza Rahimova'), findsOneWidget);
     });
+
+    testWidgets(
+      '6. Review vazifani Jarayonda ga qaytarish dialogi yopilganda xato (dispose/_dependents) bermaydi',
+      (tester) async {
+        const reviewTask = TaskItem(
+          id: '2',
+          title: 'Oylik savdo hisoboti',
+          assigneeId: '3',
+          assigneeName: 'Dilnoza Rahimova',
+          status: 'review',
+          priority: 'medium',
+          due: '2026-12-09',
+          canManage: true,
+          canAdvance: ['done', 'in_progress'],
+        );
+
+        when(() => mockTaskRepository.getTasks(status: null))
+            .thenAnswer((_) async => const [reviewTask]);
+        when(
+          () => mockTaskRepository.updateTaskStatus(
+            taskId: '2',
+            status: 'in_progress',
+            note: 'Qayta tekshiring',
+          ),
+        ).thenAnswer(
+          (_) async => const TaskItem(
+            id: '2',
+            title: 'Oylik savdo hisoboti',
+            assigneeId: '3',
+            assigneeName: 'Dilnoza Rahimova',
+            status: 'in_progress',
+            priority: 'medium',
+            due: '2026-12-09',
+            note: 'Qayta tekshiring',
+          ),
+        );
+
+        final authBloc = AuthBloc(authRepository: _MockAuthRepository());
+        addTearDown(authBloc.close);
+        authBloc.emit(
+          const AuthState(
+            status: AuthStatus.authenticated,
+            user: UserEntity(id: '1', email: 'admin@aiops.uz'),
+          ),
+        );
+
+        final orgBloc = OrganizationBloc(
+          organizationRepository: _MockOrgRepository(),
+          organizationStorage: _FakeOrgStorage(),
+        );
+        addTearDown(orgBloc.close);
+        orgBloc.emit(
+          const OrganizationState(
+            status: OrganizationStatus.loaded,
+            organizations: [Organization(id: '1', name: 'AI Ops')],
+            selectedOrganization: Organization(id: '1', name: 'AI Ops'),
+          ),
+        );
+
+        final tasksBloc = TasksBloc(taskRepository: mockTaskRepository);
+        addTearDown(tasksBloc.close);
+
+        final themeCubit = ThemeCubit();
+        addTearDown(themeCubit.close);
+
+        await tester.pumpWidget(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider<AuthBloc>.value(value: authBloc),
+              BlocProvider<OrganizationBloc>.value(value: orgBloc),
+              BlocProvider<TasksBloc>.value(value: tasksBloc),
+              BlocProvider<ThemeCubit>.value(value: themeCubit),
+            ],
+            child: const MaterialApp(home: HomeScreen()),
+          ),
+        );
+
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('task_advance_2_in_progress')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Qaytarish izohi'), findsOneWidget);
+
+        await tester.enterText(
+          find.byKey(const Key('return_note_input')),
+          'Qayta tekshiring',
+        );
+        await tester.tap(find.byKey(const Key('return_note_submit_button')));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockTaskRepository.updateTaskStatus(
+            taskId: '2',
+            status: 'in_progress',
+            note: 'Qayta tekshiring',
+          ),
+        ).called(1);
+        expect(find.text('Izoh: Qayta tekshiring'), findsOneWidget);
+      },
+    );
   });
 }

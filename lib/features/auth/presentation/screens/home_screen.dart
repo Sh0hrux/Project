@@ -85,40 +85,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<String?> _showReturnNoteDialog(BuildContext context) async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
+  Future<String?> _showReturnNoteDialog(BuildContext context) {
+    return showDialog<String>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Qaytarish izohi'),
-          content: TextField(
-            controller: controller,
-            decoration: const InputDecoration(
-              hintText: 'Kamida 3 ta belgi kiriting',
-            ),
-            autofocus: true,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Bekor qilish'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final text = controller.text.trim();
-                if (text.length >= 3) {
-                  Navigator.of(dialogContext).pop(text);
-                }
-              },
-              child: const Text('Yuborish'),
-            ),
-          ],
-        );
-      },
+      builder: (_) => const _ReturnNoteDialog(),
     );
-    controller.dispose();
-    return result;
   }
 
   @override
@@ -388,6 +359,69 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+class _ReturnNoteDialog extends StatefulWidget {
+  const _ReturnNoteDialog();
+
+  @override
+  State<_ReturnNoteDialog> createState() => _ReturnNoteDialogState();
+}
+
+class _ReturnNoteDialogState extends State<_ReturnNoteDialog> {
+  final _controller = TextEditingController();
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onSubmit() {
+    final text = _controller.text.trim();
+    if (text.length < 3) {
+      setState(() {
+        _errorText = 'Kamida 3 ta belgi kiriting';
+      });
+      return;
+    }
+    Navigator.of(context).pop(text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Qaytarish izohi'),
+      content: TextField(
+        key: const Key('return_note_input'),
+        controller: _controller,
+        decoration: InputDecoration(
+          hintText: 'Kamida 3 ta belgi kiriting',
+          errorText: _errorText,
+        ),
+        autofocus: true,
+        onChanged: (_) {
+          if (_errorText != null) {
+            setState(() {
+              _errorText = null;
+            });
+          }
+        },
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Bekor qilish'),
+        ),
+        FilledButton(
+          key: const Key('return_note_submit_button'),
+          onPressed: _onSubmit,
+          child: const Text('Yuborish'),
+        ),
+      ],
     );
   }
 }
