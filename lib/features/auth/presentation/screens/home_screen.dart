@@ -3,16 +3,122 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:startup_app/core/router/app_routes.dart';
 import 'package:startup_app/core/theme/theme_cubit.dart';
-import 'package:startup_app/core/widgets/app_button.dart';
+import 'package:startup_app/core/widgets/empty_view.dart';
+import 'package:startup_app/core/widgets/error_view.dart';
+import 'package:startup_app/core/widgets/loading_indicator.dart';
 import 'package:startup_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:startup_app/features/organization/domain/entities/organization.dart';
 import 'package:startup_app/features/organization/presentation/bloc/organization_bloc.dart';
+import 'package:startup_app/features/tasks/domain/entities/task_item.dart';
+import 'package:startup_app/features/tasks/presentation/bloc/tasks_bloc.dart';
+import 'package:startup_app/features/tasks/presentation/widgets/task_card.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  String? _lastRequestedOrgId;
+
+  static const List<({String? value, String label})> _filters = [
+    (value: null, label: 'Barchasi'),
+    (value: 'todo', label: 'Yangi'),
+    (value: 'in_progress', label: 'Jarayonda'),
+    (value: 'review', label: 'Tekshiruvda'),
+    (value: 'done', label: 'Bajarildi'),
+  ];
 
   void _onLogout(BuildContext context) {
     context.read<AuthBloc>().add(const LogoutRequestedEvent());
+  }
+
+  TasksBloc? _tryReadTasksBloc(BuildContext context) {
+    try {
+      return context.read<TasksBloc>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _ensureTasksLoaded(BuildContext context, Organization? selectedOrg) {
+    if (selectedOrg == null) return;
+    final tasksBloc = _tryReadTasksBloc(context);
+    if (tasksBloc == null) return;
+
+    final state = tasksBloc.state;
+    final needsLoad = (state.status == TasksStatus.initial ||
+            state.loadedOrganizationId != selectedOrg.id) &&
+        _lastRequestedOrgId != selectedOrg.id;
+
+    if (needsLoad) {
+      _lastRequestedOrgId = selectedOrg.id;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        tasksBloc.add(LoadTasksEvent(organizationId: selectedOrg.id));
+      });
+    }
+  }
+
+  Future<void> _onAdvanceStatus(
+    BuildContext context,
+    TaskItem task,
+    String nextStatus,
+  ) async {
+    final tasksBloc = _tryReadTasksBloc(context);
+    if (tasksBloc == null) return;
+
+    String? note;
+    if (task.status == 'review' && nextStatus == 'in_progress') {
+      note = await _showReturnNoteDialog(context);
+      if (note == null || !mounted) return;
+    }
+
+    tasksBloc.add(
+      UpdateTaskStatusEvent(
+        taskId: task.id,
+        status: nextStatus,
+        note: note,
+      ),
+    );
+  }
+
+  Future<String?> _showReturnNoteDialog(BuildContext context) async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Qaytarish izohi'),
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(
+              hintText: 'Kamida 3 ta belgi kiriting',
+            ),
+            autofocus: true,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Bekor qilish'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final text = controller.text.trim();
+                if (text.length >= 3) {
+                  Navigator.of(dialogContext).pop(text);
+                }
+              },
+              child: const Text('Yuborish'),
+            ),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    return result;
   }
 
   @override
@@ -27,9 +133,17 @@ class HomeScreen extends StatelessWidget {
       selectedOrg = null;
     }
 
+    if (selectedOrg == null) {
+      _lastRequestedOrgId = null;
+    } else {
+      _ensureTasksLoaded(context, selectedOrg);
+    }
+
+    final tasksBloc = _tryReadTasksBloc(context);
+
     return BlocBuilder<AuthBloc, AuthState>(
-      builder: (context, state) {
-        final user = state.user;
+      builder: (context, authState) {
+        final user = authState.user;
 
         return Scaffold(
           appBar: AppBar(
@@ -57,59 +171,223 @@ class HomeScreen extends StatelessWidget {
               ),
             ],
           ),
-          body: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.check_circle_outline,
-                    size: 64,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Muvaffaqiyatli kirdingiz!',
-                    style: theme.textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    user?.email ?? 'Foydalanuvchi',
-                    style: theme.textTheme.bodyLarge,
-                  ),
-                  const SizedBox(height: 16),
-                  if (selectedOrg != null) ...[
-                    Chip(
-                      avatar: const Icon(Icons.business, size: 18),
-                      label: Text(selectedOrg.name),
+          body: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            backgroundColor:
+                                theme.colorScheme.primaryContainer,
+                            child: Icon(
+                              Icons.business_outlined,
+                              color: theme.colorScheme.onPrimaryContainer,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  selectedOrg?.name ?? 'Tashkilot tanlanmagan',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  user?.name?.isNotEmpty == true
+                                      ? '${user!.name} • ${user.email}'
+                                      : (user?.email ?? 'Foydalanuvchi'),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                          TextButton.icon(
+                            key: const Key('switch_organization_button'),
+                            onPressed: () {
+                              context.push(AppRoutes.organization);
+                            },
+                            icon: const Icon(Icons.swap_horiz, size: 18),
+                            label: Text(
+                              selectedOrg != null ? 'Almashtirish' : 'Tanlash',
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 8),
-                  ],
-                  TextButton.icon(
-                    key: const Key('switch_organization_button'),
-                    onPressed: () {
-                      context.push(AppRoutes.organization);
-                    },
-                    icon: const Icon(Icons.swap_horiz),
-                    label: Text(
-                      selectedOrg != null
-                          ? 'Tashkilotni almashtirish'
-                          : 'Tashkilot tanlash',
+                  ),
+                ),
+                if (tasksBloc != null)
+                  Expanded(
+                    child: BlocBuilder<TasksBloc, TasksState>(
+                      bloc: tasksBloc,
+                      builder: (context, tasksState) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 16),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'Vazifalar',
+                                    style:
+                                        theme.textTheme.titleMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    key: const Key('tasks_refresh_button'),
+                                    tooltip: 'Yangilash',
+                                    icon: const Icon(Icons.refresh),
+                                    onPressed: () {
+                                      tasksBloc.add(
+                                        LoadTasksEvent(
+                                          statusFilter: tasksState.statusFilter,
+                                          organizationId: selectedOrg?.id,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                            SizedBox(
+                              height: 44,
+                              child: ListView.separated(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 16),
+                                scrollDirection: Axis.horizontal,
+                                itemCount: _filters.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(width: 8),
+                                itemBuilder: (context, index) {
+                                  final filter = _filters[index];
+                                  final isSelected =
+                                      tasksState.statusFilter == filter.value;
+                                  return FilterChip(
+                                    key: Key(
+                                      'task_filter_${filter.value ?? 'all'}',
+                                    ),
+                                    label: Text(filter.label),
+                                    selected: isSelected,
+                                    onSelected: (_) {
+                                      tasksBloc.add(
+                                        LoadTasksEvent(
+                                          statusFilter: filter.value,
+                                          organizationId: selectedOrg?.id,
+                                        ),
+                                      );
+                                    },
+                                  );
+                                },
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Expanded(
+                              child: _buildTasksBody(
+                                context,
+                                tasksBloc,
+                                tasksState,
+                                selectedOrg,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  )
+                else
+                  const Expanded(
+                    child: Center(
+                      child: Text('Muvaffaqiyatli kirdingiz!'),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  AppButton(
-                    text: 'Chiqish',
-                    isOutlined: true,
-                    onPressed: () => _onLogout(context),
-                  ),
-                ],
-              ),
+              ],
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildTasksBody(
+    BuildContext context,
+    TasksBloc tasksBloc,
+    TasksState state,
+    Organization? selectedOrg,
+  ) {
+    if (state.status == TasksStatus.loading && state.tasks.isEmpty) {
+      return const LoadingIndicator(message: 'Vazifalar yuklanmoqda...');
+    }
+
+    if (state.status == TasksStatus.failure && state.tasks.isEmpty) {
+      return ErrorView(
+        message: state.errorMessage ?? 'Vazifalarni yuklashda xatolik',
+        onRetry: () {
+          tasksBloc.add(
+            LoadTasksEvent(
+              statusFilter: state.statusFilter,
+              organizationId: selectedOrg?.id,
+            ),
+          );
+        },
+      );
+    }
+
+    if (state.tasks.isEmpty) {
+      return EmptyView(
+        title: 'Vazifalar topilmadi',
+        message: "Hozircha bu tashkilotda ko'rsatiladigan vazifalar yo'q",
+        actionText: 'Qayta yuklash',
+        onAction: () {
+          tasksBloc.add(
+            LoadTasksEvent(
+              statusFilter: state.statusFilter,
+              organizationId: selectedOrg?.id,
+            ),
+          );
+        },
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        tasksBloc.add(
+          LoadTasksEvent(
+            statusFilter: state.statusFilter,
+            organizationId: selectedOrg?.id,
+          ),
+        );
+      },
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+        itemCount: state.tasks.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        itemBuilder: (context, index) {
+          final task = state.tasks[index];
+          return TaskCard(
+            task: task,
+            isUpdating: state.updatingTaskId == task.id,
+            onAdvanceStatus: (nextStatus) =>
+                _onAdvanceStatus(context, task, nextStatus),
+          );
+        },
+      ),
     );
   }
 }

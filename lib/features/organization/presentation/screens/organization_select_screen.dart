@@ -10,6 +10,7 @@ import 'package:startup_app/core/widgets/loading_indicator.dart';
 import 'package:startup_app/features/organization/domain/entities/organization.dart';
 import 'package:startup_app/features/organization/presentation/bloc/organization_bloc.dart';
 import 'package:startup_app/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:startup_app/features/tasks/presentation/bloc/tasks_bloc.dart';
 
 class OrganizationSelectScreen extends StatefulWidget {
   const OrganizationSelectScreen({super.key});
@@ -56,6 +57,9 @@ class _OrganizationSelectScreenState extends State<OrganizationSelectScreen> {
     if (saved) {
       try {
         context.read<ProfileBloc>().add(const ResetProfileEvent());
+      } catch (_) {}
+      try {
+        context.read<TasksBloc>().add(const ResetTasksEvent());
       } catch (_) {}
       context.go(AppRoutes.home);
     } else {
@@ -127,6 +131,9 @@ class _OrganizationSelectScreenState extends State<OrganizationSelectScreen> {
                     ),
                   ),
                   title: Text(org.name),
+                  subtitle: org.role != null && org.role!.isNotEmpty
+                      ? Text('Rol: ${org.role}')
+                      : null,
                   trailing: isSelected
                       ? Icon(
                           Icons.check_circle,
