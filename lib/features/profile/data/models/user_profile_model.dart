@@ -6,14 +6,30 @@ class UserProfileModel extends UserProfile {
     required super.name,
     required super.email,
     super.avatarUrl,
+    super.role,
+    super.department,
+    super.organizationName,
   });
 
   factory UserProfileModel.fromJson(Map<String, dynamic> json) {
+    final userMap = json['user'] is Map<String, dynamic>
+        ? json['user'] as Map<String, dynamic>
+        : json;
+    final orgMap = json['organization'] is Map<String, dynamic>
+        ? json['organization'] as Map<String, dynamic>
+        : null;
+    final membershipMap = json['membership'] is Map<String, dynamic>
+        ? json['membership'] as Map<String, dynamic>
+        : null;
+
     return UserProfileModel(
-      id: json['id']?.toString() ?? '',
-      name: json['name']?.toString() ?? '',
-      email: json['email']?.toString() ?? '',
-      avatarUrl: json['avatar_url']?.toString(),
+      id: userMap['id']?.toString() ?? '',
+      name: userMap['name']?.toString() ?? '',
+      email: userMap['email']?.toString() ?? '',
+      avatarUrl: userMap['avatar_url']?.toString(),
+      role: orgMap?['role']?.toString(),
+      department: membershipMap?['dept']?.toString(),
+      organizationName: orgMap?['name']?.toString(),
     );
   }
 
@@ -23,6 +39,9 @@ class UserProfileModel extends UserProfile {
       'name': name,
       'email': email,
       if (avatarUrl != null) 'avatar_url': avatarUrl,
+      if (role != null) 'role': role,
+      if (department != null) 'department': department,
+      if (organizationName != null) 'organization_name': organizationName,
     };
   }
 }

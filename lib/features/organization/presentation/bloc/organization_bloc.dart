@@ -103,8 +103,33 @@ class OrganizationBloc extends Bloc<OrganizationEvent, OrganizationState> {
     }
 
     final previousId = state.selectedOrganization?.id;
+    late final Organization switchedOrg;
     try {
-      await organizationStorage.saveOrganizationId(event.organization.id);
+      switchedOrg = await organizationRepository.switchOrganization(
+        event.organization.id,
+      );
+    } on Failure catch (e) {
+      emit(
+        state.copyWith(
+          status: OrganizationStatus.failure,
+          errorMessage: e.message,
+        ),
+      );
+      event.completer?.complete(false);
+      return;
+    } catch (_) {
+      emit(
+        state.copyWith(
+          status: OrganizationStatus.failure,
+          errorMessage: 'Tashkilotni almashtirishda xatolik yuz berdi',
+        ),
+      );
+      event.completer?.complete(false);
+      return;
+    }
+
+    try {
+      await organizationStorage.saveOrganizationId(switchedOrg.id);
     } catch (_) {
       emit(
         state.copyWith(
@@ -116,7 +141,7 @@ class OrganizationBloc extends Bloc<OrganizationEvent, OrganizationState> {
       return;
     }
 
-    if (previousId != null && previousId != event.organization.id) {
+    if (previousId != null && previousId != switchedOrg.id) {
       sessionManager?.advanceEpoch('Tashkilot almashtirildi');
       onOrganizationChanged?.call();
     }
@@ -124,7 +149,7 @@ class OrganizationBloc extends Bloc<OrganizationEvent, OrganizationState> {
     emit(
       state.copyWith(
         status: OrganizationStatus.loaded,
-        selectedOrganization: event.organization,
+        selectedOrganization: switchedOrg,
         clearError: true,
       ),
     );

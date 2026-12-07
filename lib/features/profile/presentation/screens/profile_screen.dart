@@ -201,6 +201,54 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               key: const Key('profile_email_text'),
                               style: theme.textTheme.titleMedium,
                             ),
+                            if (profile.organizationName != null &&
+                                profile.organizationName!.isNotEmpty) ...[
+                              const Divider(height: 24),
+                              Text(
+                                'Tashkilot',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                profile.organizationName!,
+                                key: const Key('profile_org_text'),
+                                style: theme.textTheme.titleMedium,
+                              ),
+                            ],
+                            if (profile.role != null &&
+                                profile.role!.isNotEmpty) ...[
+                              const Divider(height: 24),
+                              Text(
+                                'Rol',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                profile.role!,
+                                key: const Key('profile_role_text'),
+                                style: theme.textTheme.titleMedium,
+                              ),
+                            ],
+                            if (profile.department != null &&
+                                profile.department!.isNotEmpty) ...[
+                              const Divider(height: 24),
+                              Text(
+                                "Bo'lim",
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                profile.department!,
+                                key: const Key('profile_dept_text'),
+                                style: theme.textTheme.titleMedium,
+                              ),
+                            ],
                           ],
                         ),
                       ),

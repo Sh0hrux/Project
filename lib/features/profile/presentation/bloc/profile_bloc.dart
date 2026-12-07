@@ -56,10 +56,20 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     try {
       final updatedProfile =
           await profileRepository.updateProfile(name: event.name);
+      final current = state.profile;
+      final merged = current != null
+          ? updatedProfile.copyWith(
+              role: updatedProfile.role ?? current.role,
+              department: updatedProfile.department ?? current.department,
+              organizationName:
+                  updatedProfile.organizationName ?? current.organizationName,
+              avatarUrl: updatedProfile.avatarUrl ?? current.avatarUrl,
+            )
+          : updatedProfile;
       emit(
         state.copyWith(
           status: ProfileStatus.loaded,
-          profile: updatedProfile,
+          profile: merged,
         ),
       );
     } on Failure catch (e) {

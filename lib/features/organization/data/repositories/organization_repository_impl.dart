@@ -16,4 +16,13 @@ class OrganizationRepositoryImpl implements OrganizationRepository {
       throw ErrorHandler.handleException(e);
     }
   }
+
+  @override
+  Future<Organization> switchOrganization(String organizationId) async {
+    try {
+      return await remoteDataSource.switchOrganization(organizationId);
+    } catch (e) {
+      throw ErrorHandler.handleException(e);
+    }
+  }
 }

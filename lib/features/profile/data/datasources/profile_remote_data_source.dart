@@ -26,8 +26,8 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
 
   @override
   Future<UserProfileModel> updateProfile({required String name}) async {
-    final response = await client.put(
-      ApiEndpoints.profile,
+    final response = await client.patch(
+      ApiEndpoints.updateProfile,
       data: {'name': name.trim()},
     );
     if (response.data is Map<String, dynamic>) {

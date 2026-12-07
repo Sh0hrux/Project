@@ -2,4 +2,5 @@ import 'package:startup_app/features/organization/domain/entities/organization.d
 
 abstract class OrganizationRepository {
   Future<List<Organization>> getOrganizations();
+  Future<Organization> switchOrganization(String organizationId);
 }

@@ -39,7 +39,24 @@ class AuthRepositoryImpl implements AuthRepository {
         result.tokens.accessToken,
         result.tokens.refreshToken,
       );
-      return result.user;
+
+      if (result.user != null && result.user!.id.isNotEmpty) {
+        return result.user!;
+      }
+
+      try {
+        final currentUser = await remoteDataSource.getCurrentUser();
+        if (currentUser == null || currentUser.id.isEmpty) {
+          await _clearSession();
+          throw const ServerFailure(
+            message: "Foydalanuvchi ma'lumotlarini olishda xatolik yuz berdi",
+          );
+        }
+        return currentUser;
+      } catch (e) {
+        await _clearSession();
+        rethrow;
+      }
     } catch (e) {
       throw ErrorHandler.handleException(e);
     }

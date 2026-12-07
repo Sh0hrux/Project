@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:startup_app/core/error/exceptions.dart';
 import 'package:startup_app/core/network/api_endpoints.dart';
 import 'package:startup_app/core/network/dio_client.dart';
@@ -5,11 +6,11 @@ import 'package:startup_app/features/auth/data/models/token_pair.dart';
 import 'package:startup_app/features/auth/data/models/user_model.dart';
 
 class AuthLoginResponse {
-  final UserModel user;
+  final UserModel? user;
   final TokenPair tokens;
 
   const AuthLoginResponse({
-    required this.user,
+    this.user,
     required this.tokens,
   });
 }
@@ -48,9 +49,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     final response = await client.post(
       ApiEndpoints.login,
       data: {
-        'email': email,
+        'username': email.trim(),
         'password': password,
       },
+      options: Options(contentType: Headers.formUrlEncodedContentType),
     );
 
     if (response.data is Map<String, dynamic>) {
@@ -58,11 +60,14 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       final data = raw['data'] is Map<String, dynamic>
           ? raw['data'] as Map<String, dynamic>
           : raw;
-      final userJson = data['user'] is Map<String, dynamic>
-          ? data['user'] as Map<String, dynamic>
-          : data;
+      UserModel? user;
+      if (data['user'] is Map<String, dynamic>) {
+        user = UserModel.fromJson(data['user'] as Map<String, dynamic>);
+      } else if (data['id'] != null && data['email'] != null) {
+        user = UserModel.fromJson(data);
+      }
       return AuthLoginResponse(
-        user: UserModel.fromJson(userJson),
+        user: user,
         tokens: TokenPair.fromJson(raw),
       );
     }
@@ -78,13 +83,16 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<UserModel?> getCurrentUser() async {
-    final response = await client.get(ApiEndpoints.profile);
+    final response = await client.get(ApiEndpoints.me);
     if (response.data is Map<String, dynamic>) {
       final raw = response.data as Map<String, dynamic>;
       final data = raw['data'] is Map<String, dynamic>
           ? raw['data'] as Map<String, dynamic>
           : raw;
-      return UserModel.fromJson(data);
+      final userJson = data['user'] is Map<String, dynamic>
+          ? data['user'] as Map<String, dynamic>
+          : data;
+      return UserModel.fromJson(userJson);
     }
     return null;
   }
@@ -93,7 +101,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   Future<void> sendResetCode({required String email}) async {
     await client.post(
       ApiEndpoints.forgotPassword,
-      data: {'email': email},
+      data: {
+        'email': email.trim(),
+        'locale': 'uz',
+      },
     );
   }
 
@@ -101,7 +112,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   Future<void> verifyCode({required String email, required String code}) async {
     await client.post(
       ApiEndpoints.verifyCode,
-      data: {'email': email, 'code': code},
+      data: {'email': email.trim(), 'code': code.trim()},
     );
   }
 
@@ -114,9 +125,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     await client.post(
       ApiEndpoints.resetPassword,
       data: {
-        'email': email,
-        'code': code,
-        'new_password': newPassword,
+        'token': code.trim(),
+        'password': newPassword,
+        'confirm': newPassword,
       },
     );
   }
