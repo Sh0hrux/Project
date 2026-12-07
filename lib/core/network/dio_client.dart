@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:startup_app/core/error/error_handler.dart';
 import 'package:startup_app/core/error/exceptions.dart';
 import 'package:startup_app/core/network/api_endpoints.dart';
 import 'package:startup_app/core/network/auth_interceptor.dart';
@@ -147,6 +148,31 @@ class DioClient {
     }
   }
 
+  Future<Response<T>> patch<T>(
+    String path, {
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _dio.patch<T>(
+        path,
+        data: data,
+        queryParameters: queryParameters,
+        options: options,
+        cancelToken: cancelToken ?? sessionManager.currentCancelToken,
+      );
+      return response;
+    } on DioException catch (e) {
+      throw _handleDioError(e);
+    } on FormatException {
+      throw const ServerException(message: "Server javobi noto'g'ri formatda");
+    } catch (e) {
+      throw ServerException(message: e.toString());
+    }
+  }
+
   Exception _handleDioError(DioException error) {
     switch (error.type) {
       case DioExceptionType.connectionTimeout:
@@ -159,11 +185,10 @@ class DioClient {
       case DioExceptionType.badResponse:
         final statusCode = error.response?.statusCode;
         final data = error.response?.data;
-        String message = "Serverda xatolik yuz berdi";
-
-        if (data is Map && data['message'] != null) {
-          message = data['message'].toString();
-        }
+        final message = ErrorHandler.extractErrorMessage(
+          data,
+          statusCode: statusCode,
+        );
 
         if (statusCode == 401) {
           return UnauthorizedException(message: message);
