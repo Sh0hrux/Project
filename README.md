@@ -19,6 +19,7 @@ Startup loyiha uchun Flutter ilovasi: Feature-first Clean Architecture, BLoC sta
 - [Hafta 1 hisoboti](docs/weekly/hafta-1.md)
 - [Hafta 2 hisoboti](docs/weekly/hafta-2.md)
 - [Hafta 3 hisoboti](docs/weekly/hafta-3.md)
+- [Hafta 4 hisoboti](docs/weekly/hafta-4.md)
 - [Yakuniy texnik hisobot](docs/texnik-hisobot.md)
 - [API shartnomasi](docs/api_contract.md)
 - [Qurilmada tekshirish ro'yxati](docs/qurilma-tekshiruvi.md)
@@ -47,10 +48,14 @@ lib/
     │   ├── data/              # OrganizationModel, MockOrganizationRemoteDataSource, Repo
     │   ├── domain/            # Organization entity va OrganizationRepository
     │   └── presentation/      # OrganizationBloc va OrganizationSelectScreen
-    └── profile/               # Foydalanuvchi profili moduli
-        ├── data/              # UserProfileModel, MockProfileRemoteDataSource, Repo
-        ├── domain/            # UserProfile entity va ProfileRepository
-        └── presentation/      # ProfileBloc va ProfileScreen
+    ├── profile/               # Foydalanuvchi profili moduli
+    │   ├── data/              # UserProfileModel, MockProfileRemoteDataSource, Repo
+    │   ├── domain/            # UserProfile entity va ProfileRepository
+    │   └── presentation/      # ProfileBloc va ProfileScreen
+    └── tasks/                 # Vazifalar moduli (CRM backend)
+        ├── data/              # TaskModel, TaskRemoteDataSource, TaskRepositoryImpl
+        ├── domain/            # TaskItem entity va TaskRepository
+        └── presentation/      # TasksBloc va TaskCard vidjeti
 ```
 
 ## Ishga tushirish
@@ -84,27 +89,38 @@ Ilova `main.dart` ichidagi `const bool useMock = bool.fromEnvironment('USE_MOCK'
   flutter run --dart-define=USE_MOCK=false
   ```
 
-## Haqiqiy API bilan ishlatish
+## Haqiqiy API bilan ishlatish (`ABUBAKR12u/CRM` FastAPI)
 
 Backend serverga ulanish uchun `USE_MOCK=false` va `API_BASE_URL` bayroqlarini bering:
 
-```bash
-flutter run --dart-define=USE_MOCK=false --dart-define=API_BASE_URL=https://api.example.com/v1
-```
+- **Android Emulyator:**
+  ```bash
+  flutter run --dart-define=USE_MOCK=false --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+  ```
+- **Haqiqiy telefon (USB `adb reverse tcp:8000 tcp:8000`) yoki Windows desktop:**
+  ```bash
+  flutter run --dart-define=USE_MOCK=false --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
+  ```
+- **Production (HTTPS):**
+  ```bash
+  flutter build apk --release --dart-define=USE_MOCK=false --dart-define=API_BASE_URL=https://<api-domen>/api/v1
+  ```
 
-Kutiladigan API endpointlar (`ApiEndpoints`):
+Ulangan API endpointlar (`ApiEndpoints`):
 
 | Funksiya | Metod | Endpoint yo'li | Izoh |
 | --- | --- | --- | --- |
-| Tizimga kirish | `POST` | `/auth/login` | `email`, `password` |
-| Ro'yxatdan o'tish | `POST` | `/auth/register` | Ro'yxatdan o'tish |
-| Token yangilash | `POST` | `/auth/refresh` | `refresh_token` |
-| Tizimdan chiqish | `POST` | `/auth/logout` | Sessiyani yopish |
-| Parol tiklash kodi | `POST` | `/auth/forgot-password` | `email` |
-| Kodni tasdiqlash | `POST` | `/auth/verify-code` | `email`, `code` |
-| Yangi parol o'rnatish | `POST` | `/auth/reset-password` | `email`, `code`, `new_password` |
-| Profilni olish / yangilash | `GET` / `PUT` | `/auth/profile` | `Authorization`, `X-Organization-Id` |
-| Tashkilotlar ro'yxati | `GET` | `/organizations` | `Authorization`, `X-Organization-Id` |
+| Tizimga kirish | `POST` | `/auth/login` | `application/x-www-form-urlencoded`: `username`, `password` |
+| Joriy hisob / Profil | `GET` | `/auth/me` | `user`, `organization`, `organizations`, `membership` |
+| Token yangilash | `POST` | `/auth/refresh` | `{"refresh_token": "..."}` (rotation) |
+| Tizimdan chiqish | `POST` | `/auth/logout` | Sessiyani darhol yopish |
+| Profilni yangilash | `PATCH` | `/profile/` | `{"name": "..."}` |
+| Tashkilotlar ro'yxati | `GET` | `/organizations/` | Foydalanuvchi tashkilotlari |
+| Tashkilot almashtirish | `POST` | `/auth/switch-organization` | `{"organization_id": int}` |
+| Vazifalar ro'yxati | `GET` | `/tasks/` | `?status=&page=1&size=50` (`Page[TaskResponse]`) |
+| Vazifa holatini o'zgartirish | `PATCH` | `/tasks/{id}/status` | `{"status": "...", "note": "..."}` |
+| Parolni tiklash | `POST` | `/auth/forgot-password` | `{"email": "...", "locale": "uz"}` |
+| Yangi parol o'rnatish | `POST` | `/auth/reset-password` | `{"token": "...", "password": "...", "confirm": "..."}` |
 
 ## Haqiqiy backend integratsiya testi
 
