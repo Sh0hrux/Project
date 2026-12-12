@@ -1,0 +1,5 @@
+# Ushbu fayldan nusxa olib android/key.properties yarating (key.properties gitga commit qilinmaydi).
+storePassword=<keystore_password>
+keyPassword=<key_password>
+keyAlias=upload
+storeFile=upload-keystore.jks

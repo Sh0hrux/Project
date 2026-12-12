@@ -1,4 +1,4 @@
-package com.example.startup_app
+package uz.aiops.mobile
 
 import io.flutter.embedding.android.FlutterActivity
 
