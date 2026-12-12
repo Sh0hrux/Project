@@ -11,6 +11,7 @@ import 'package:startup_app/core/utils/jwt_validator.dart';
 
 class AuthInterceptor extends Interceptor {
   static const String orgIdExtraKey = '_requestOrganizationId';
+  static const String hasOrgTrackingExtraKey = '_hasOrganizationTracking';
   static const String epochExtraKey = '_requestSessionEpoch';
   static const String retriedExtraKey = 'retried';
 
@@ -56,8 +57,9 @@ class AuthInterceptor extends Interceptor {
       } else {
         options.headers.remove('X-Organization-Id');
       }
-    } else {
-      final orgId = await organizationStorage?.getOrganizationId();
+    } else if (organizationStorage != null) {
+      final orgId = await organizationStorage!.getOrganizationId();
+      options.extra[hasOrgTrackingExtraKey] = true;
       options.extra[orgIdExtraKey] = orgId;
       if (orgId != null && orgId.isNotEmpty) {
         options.headers['X-Organization-Id'] = orgId;
@@ -85,18 +87,14 @@ class AuthInterceptor extends Interceptor {
       );
     }
 
-    final reqOrgId = response.requestOptions.extra[orgIdExtraKey] as String?;
-    if (reqOrgId != null) {
-      final currentOrgId = await organizationStorage?.getOrganizationId();
-      if (currentOrgId != reqOrgId) {
-        return handler.reject(
-          DioException(
-            requestOptions: response.requestOptions,
-            type: DioExceptionType.cancel,
-            message: "Tashkilot almashtirilgani sababli javob tashlab yuborildi",
-          ),
-        );
-      }
+    if (await _hasOrgContextChanged(response.requestOptions)) {
+      return handler.reject(
+        DioException(
+          requestOptions: response.requestOptions,
+          type: DioExceptionType.cancel,
+          message: "Tashkilot o'zgargani sababli javob tashlab yuborildi",
+        ),
+      );
     }
 
     super.onResponse(response, handler);
@@ -108,39 +106,54 @@ class AuthInterceptor extends Interceptor {
     ErrorInterceptorHandler handler,
   ) async {
     final statusCode = err.response?.statusCode;
+    final path = err.requestOptions.path;
+    final method = err.requestOptions.method.toUpperCase();
     final reqOrgId = err.requestOptions.extra[orgIdExtraKey] as String?;
     final reqEpoch = err.requestOptions.extra[epochExtraKey] as int?;
+    final detail = _extractDetail(err.response?.data);
 
-    if ((statusCode == 403 || statusCode == 404) &&
+    if (statusCode == 403 && !_isPublicAuthEndpoint(path)) {
+      if (detail == 'blocked') {
+        await _clearSessionAndNotify();
+        return handler.next(err);
+      }
+      if (detail == 'noOrganization') {
+        await _clearOrganizationAndNotify();
+        return handler.next(err);
+      }
+      if (!_matchesEndpoint(path, ApiEndpoints.switchOrganization) &&
+          method == 'GET' &&
+          !_isRoleRestrictedGetEndpoint(path) &&
+          reqOrgId != null &&
+          reqOrgId.isNotEmpty) {
+        await _clearOrganizationAndNotify();
+        return handler.next(err);
+      }
+    }
+
+    if (statusCode == 404 &&
+        _matchesEndpoint(path, ApiEndpoints.currentOrganization) &&
         reqOrgId != null &&
         reqOrgId.isNotEmpty) {
-      await organizationStorage?.clear();
-      sessionManager?.bumpEpoch();
-      onOrganizationAccessDenied?.call();
+      await _clearOrganizationAndNotify();
       return handler.next(err);
     }
 
     if (statusCode == 401) {
-      final path = err.requestOptions.path;
       if (_matchesEndpoint(path, ApiEndpoints.login) ||
           _matchesEndpoint(path, ApiEndpoints.logout)) {
         return handler.next(err);
       }
 
-      if (_matchesEndpoint(path, ApiEndpoints.refreshToken)) {
+      if (_matchesEndpoint(path, ApiEndpoints.refreshToken) ||
+          detail == 'tokenReused') {
         await _clearSessionAndNotify();
         return handler.next(err);
       }
 
-      if (_isStaleContext(reqEpoch)) {
+      if (_isStaleContext(reqEpoch) ||
+          await _hasOrgContextChanged(err.requestOptions)) {
         return handler.next(err);
-      }
-
-      if (reqOrgId != null) {
-        final currentOrgId = await organizationStorage?.getOrganizationId();
-        if (currentOrgId != reqOrgId) {
-          return handler.next(err);
-        }
       }
 
       if (err.requestOptions.extra[retriedExtraKey] == true) {
@@ -150,14 +163,9 @@ class AuthInterceptor extends Interceptor {
 
       final newAccessToken = await _refreshTokenLocked(reqEpoch);
       if (newAccessToken != null && newAccessToken.isNotEmpty) {
-        if (_isStaleContext(reqEpoch)) {
+        if (_isStaleContext(reqEpoch) ||
+            await _hasOrgContextChanged(err.requestOptions)) {
           return handler.next(err);
-        }
-        if (reqOrgId != null) {
-          final currentOrgId = await organizationStorage?.getOrganizationId();
-          if (currentOrgId != reqOrgId) {
-            return handler.next(err);
-          }
         }
 
         final options = err.requestOptions;
@@ -165,6 +173,8 @@ class AuthInterceptor extends Interceptor {
         options.headers['Authorization'] = 'Bearer $newAccessToken';
         if (reqOrgId != null && reqOrgId.isNotEmpty) {
           options.headers['X-Organization-Id'] = reqOrgId;
+        } else {
+          options.headers.remove('X-Organization-Id');
         }
 
         if (dio != null) {
@@ -182,8 +192,55 @@ class AuthInterceptor extends Interceptor {
     super.onError(err, handler);
   }
 
+  Future<bool> _hasOrgContextChanged(RequestOptions options) async {
+    if (organizationStorage == null) return false;
+    final tracked = options.extra[hasOrgTrackingExtraKey] == true;
+    if (!tracked) return false;
+    if (_isOrgAgnosticEndpoint(options.path)) return false;
+
+    final reqOrgId = options.extra[orgIdExtraKey] as String?;
+    final currentOrgId = await organizationStorage!.getOrganizationId();
+    return (reqOrgId ?? '') != (currentOrgId ?? '');
+  }
+
+  String? _extractDetail(dynamic data) {
+    if (data is Map && data['detail'] is String) {
+      return data['detail'] as String;
+    }
+    return null;
+  }
+
+  bool _isPublicAuthEndpoint(String path) {
+    return _matchesEndpoint(path, ApiEndpoints.login) ||
+        _matchesEndpoint(path, ApiEndpoints.register) ||
+        _matchesEndpoint(path, ApiEndpoints.forgotPassword) ||
+        _matchesEndpoint(path, ApiEndpoints.resetPassword);
+  }
+
+  bool _isOrgAgnosticEndpoint(String path) {
+    return _isPublicAuthEndpoint(path) ||
+        _matchesEndpoint(path, ApiEndpoints.logout) ||
+        _matchesEndpoint(path, ApiEndpoints.refreshToken) ||
+        _matchesEndpoint(path, ApiEndpoints.organizations) ||
+        _matchesEndpoint(path, ApiEndpoints.switchOrganization);
+  }
+
+  bool _isRoleRestrictedGetEndpoint(String path) {
+    return path.contains('/members') ||
+        path.contains('/invitations') ||
+        path.contains('/team') ||
+        path.contains('/audit') ||
+        path.contains('/dashboard/analytics');
+  }
+
   bool _matchesEndpoint(String path, String endpoint) {
-    return path == endpoint || path.endsWith(endpoint);
+    final normalizedPath =
+        path.endsWith('/') && path.length > 1 ? path.substring(0, path.length - 1) : path;
+    final normalizedEndpoint = endpoint.endsWith('/') && endpoint.length > 1
+        ? endpoint.substring(0, endpoint.length - 1)
+        : endpoint;
+    return normalizedPath == normalizedEndpoint ||
+        normalizedPath.endsWith(normalizedEndpoint);
   }
 
   bool _isStaleContext(int? reqEpoch) {
@@ -242,6 +299,12 @@ class AuthInterceptor extends Interceptor {
     } finally {
       _refreshCompleter = null;
     }
+  }
+
+  Future<void> _clearOrganizationAndNotify() async {
+    await organizationStorage?.clear();
+    sessionManager?.bumpEpoch();
+    onOrganizationAccessDenied?.call();
   }
 
   Future<void> _clearSessionAndNotify() async {

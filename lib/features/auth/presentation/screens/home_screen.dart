@@ -49,6 +49,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (tasksBloc == null) return;
 
     final state = tasksBloc.state;
+    if (state.status == TasksStatus.initial) {
+      _lastRequestedOrgId = null;
+    }
     final needsLoad = (state.status == TasksStatus.initial ||
             state.loadedOrganizationId != selectedOrg.id) &&
         _lastRequestedOrgId != selectedOrg.id;

@@ -23,7 +23,7 @@ class DioTokenRefresher implements TokenRefresher {
       : _dio = dio ??
             Dio(
               BaseOptions(
-                baseUrl: ApiEndpoints.baseUrl,
+                baseUrl: ApiEndpoints.resolvedBaseUrl,
                 connectTimeout: ApiEndpoints.connectTimeout,
                 receiveTimeout: ApiEndpoints.receiveTimeout,
                 headers: const {

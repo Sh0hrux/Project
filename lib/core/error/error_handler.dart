@@ -88,6 +88,20 @@ class ErrorHandler {
           );
         }
 
+        if (statusCode == 403) {
+          return ForbiddenFailure(
+            message: message,
+            statusCode: 403,
+          );
+        }
+
+        if (statusCode == 404) {
+          return NotFoundFailure(
+            message: message,
+            statusCode: 404,
+          );
+        }
+
         return ServerFailure(
           message: message,
           statusCode: statusCode,
@@ -127,6 +141,18 @@ class ErrorHandler {
       return NetworkFailure(message: exception.message);
     }
     if (exception is ServerException) {
+      if (exception.statusCode == 403) {
+        return ForbiddenFailure(
+          message: exception.message,
+          statusCode: 403,
+        );
+      }
+      if (exception.statusCode == 404) {
+        return NotFoundFailure(
+          message: exception.message,
+          statusCode: 404,
+        );
+      }
       return ServerFailure(
         message: exception.message,
         statusCode: exception.statusCode,

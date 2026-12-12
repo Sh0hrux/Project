@@ -51,6 +51,23 @@ class OrganizationBloc extends Bloc<OrganizationEvent, OrganizationState> {
           sessionManager?.advanceEpoch(
             "Saqlangan tashkilot ruxsat etilgan ro'yxatda topilmadi",
           );
+          onOrganizationChanged?.call();
+        } else {
+          try {
+            selected =
+                await organizationRepository.switchOrganization(selected.id);
+          } on Failure catch (e) {
+            if (e.statusCode == 403 || e.statusCode == 404) {
+              await organizationStorage.clear();
+              selected = null;
+              sessionManager?.advanceEpoch(
+                'Saqlangan tashkilotga server ruxsati bekor qilingan',
+              );
+              onOrganizationChanged?.call();
+            } else {
+              rethrow;
+            }
+          }
         }
       }
 
@@ -63,15 +80,16 @@ class OrganizationBloc extends Bloc<OrganizationEvent, OrganizationState> {
         ),
       );
     } on Failure catch (e) {
-      if (e.statusCode == 403 || e.statusCode == 404) {
+      if (e.statusCode == 403) {
         await organizationStorage.clear();
         sessionManager?.advanceEpoch('Tashkilotga kirish rad etildi');
+        onOrganizationChanged?.call();
       }
       emit(
         state.copyWith(
           status: OrganizationStatus.failure,
           errorMessage: e.message,
-          clearSelected: e.statusCode == 403 || e.statusCode == 404,
+          clearSelected: e.statusCode == 403,
         ),
       );
     } catch (_) {
@@ -141,8 +159,8 @@ class OrganizationBloc extends Bloc<OrganizationEvent, OrganizationState> {
       return;
     }
 
-    if (previousId != null && previousId != switchedOrg.id) {
-      sessionManager?.advanceEpoch('Tashkilot almashtirildi');
+    if (previousId != switchedOrg.id) {
+      sessionManager?.advanceEpoch('Tashkilot tanlandi yoki almashtirildi');
       onOrganizationChanged?.call();
     }
 

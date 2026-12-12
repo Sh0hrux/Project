@@ -27,7 +27,7 @@ import 'package:startup_app/features/tasks/data/datasources/task_remote_data_sou
 import 'package:startup_app/features/tasks/data/repositories/task_repository_impl.dart';
 import 'package:startup_app/features/tasks/presentation/bloc/tasks_bloc.dart';
 
-const bool useMock = bool.fromEnvironment('USE_MOCK', defaultValue: !kReleaseMode);
+const bool useMock = bool.fromEnvironment('USE_MOCK', defaultValue: false);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,7 +35,7 @@ void main() {
   final configError = AppConfigValidator.validate(
     useMock: useMock,
     isReleaseMode: kReleaseMode,
-    apiBaseUrl: ApiEndpoints.baseUrl,
+    apiBaseUrl: ApiEndpoints.resolvedBaseUrl,
   );
   if (configError != null) {
     runApp(ConfigurationErrorApp(message: configError));
@@ -122,6 +122,8 @@ void main() {
   authBloc = AuthBloc(
     authRepository: authRepository,
     sessionManager: sessionManager,
+    tokenStorage: tokenStorage,
+    organizationStorage: organizationStorage,
     onLoggedOut: () {
       profileBloc.add(const ResetProfileEvent());
       organizationBloc.add(const ResetOrganizationsEvent());

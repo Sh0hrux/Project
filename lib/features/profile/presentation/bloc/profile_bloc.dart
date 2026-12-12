@@ -9,6 +9,7 @@ export 'profile_state.dart';
 
 class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   final ProfileRepository profileRepository;
+  int _generation = 0;
 
   ProfileBloc({required this.profileRepository}) : super(const ProfileState()) {
     on<LoadProfileEvent>(_onLoadProfile);
@@ -20,6 +21,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     ResetProfileEvent event,
     Emitter<ProfileState> emit,
   ) {
+    _generation++;
     emit(const ProfileState());
   }
 
@@ -27,11 +29,18 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     LoadProfileEvent event,
     Emitter<ProfileState> emit,
   ) async {
+    final requestGen = ++_generation;
     emit(state.copyWith(status: ProfileStatus.loading, clearError: true));
     try {
       final profile = await profileRepository.getProfile();
+      if (requestGen != _generation) {
+        return;
+      }
       emit(state.copyWith(status: ProfileStatus.loaded, profile: profile));
     } on Failure catch (e) {
+      if (requestGen != _generation) {
+        return;
+      }
       emit(
         state.copyWith(
           status: ProfileStatus.failure,
@@ -39,6 +48,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         ),
       );
     } catch (_) {
+      if (requestGen != _generation) {
+        return;
+      }
       emit(
         state.copyWith(
           status: ProfileStatus.failure,
@@ -52,10 +64,14 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     UpdateProfileEvent event,
     Emitter<ProfileState> emit,
   ) async {
+    final requestGen = _generation;
     emit(state.copyWith(status: ProfileStatus.updating, clearError: true));
     try {
       final updatedProfile =
           await profileRepository.updateProfile(name: event.name);
+      if (requestGen != _generation) {
+        return;
+      }
       final current = state.profile;
       final merged = current != null
           ? updatedProfile.copyWith(
@@ -73,6 +89,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         ),
       );
     } on Failure catch (e) {
+      if (requestGen != _generation) {
+        return;
+      }
       emit(
         state.copyWith(
           status: ProfileStatus.failure,
@@ -80,6 +99,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         ),
       );
     } catch (_) {
+      if (requestGen != _generation) {
+        return;
+      }
       emit(
         state.copyWith(
           status: ProfileStatus.failure,

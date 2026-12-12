@@ -14,6 +14,20 @@ class ServerFailure extends Failure {
   const ServerFailure({required super.message, super.statusCode});
 }
 
+class ForbiddenFailure extends ServerFailure {
+  const ForbiddenFailure({
+    super.message = "Bu amal uchun ruxsatingiz yo'q",
+    super.statusCode = 403,
+  });
+}
+
+class NotFoundFailure extends ServerFailure {
+  const NotFoundFailure({
+    super.message = "So'ralgan ma'lumot topilmadi",
+    super.statusCode = 404,
+  });
+}
+
 class NetworkFailure extends Failure {
   const NetworkFailure({
     super.message = "Internet bilan aloqa mavjud emas",
