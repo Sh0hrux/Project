@@ -25,7 +25,7 @@ abstract class AuthRemoteDataSource {
 
   Future<UserModel?> getCurrentUser();
 
-  Future<void> sendResetCode({required String email});
+  Future<String?> sendResetCode({required String email});
 
   Future<void> verifyCode({required String email, required String code});
 
@@ -98,22 +98,33 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<void> sendResetCode({required String email}) async {
-    await client.post(
+  Future<String?> sendResetCode({required String email}) async {
+    final response = await client.post(
       ApiEndpoints.forgotPassword,
       data: {
         'email': email.trim(),
         'locale': 'uz',
       },
     );
+    final data = response.data;
+    if (data is Map<String, dynamic>) {
+      final token = data['reset_token']?.toString().trim();
+      if (token != null && token.isNotEmpty) {
+        return token;
+      }
+    }
+    return null;
   }
 
   @override
   Future<void> verifyCode({required String email, required String code}) async {
-    await client.post(
-      ApiEndpoints.verifyCode,
-      data: {'email': email.trim(), 'code': code.trim()},
-    );
+    final trimmed = code.trim();
+    if (trimmed.length < 10 || trimmed.length > 256) {
+      throw const ServerException(
+        message: 'Tiklash tokeni yaroqsiz',
+        statusCode: 400,
+      );
+    }
   }
 
   @override

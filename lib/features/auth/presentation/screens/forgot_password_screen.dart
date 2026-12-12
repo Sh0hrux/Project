@@ -73,7 +73,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Tasdiqlash kodi emailingizga yuboriladi',
+                      'Tiklash tokeni emailingizga yuboriladi',
                       style: theme.textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 24),

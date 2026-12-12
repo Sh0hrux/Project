@@ -85,20 +85,22 @@ class MockAuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<void> sendResetCode({required String email}) async {
+  Future<String?> sendResetCode({required String email}) async {
     if (email.trim().toLowerCase() == 'error@test.com') {
       throw const ServerFailure(
-        message: 'Tarmoq yoki server xatosi. Kod yuborilmadi.',
+        message: 'Tarmoq yoki server xatosi. Token yuborilmadi.',
         statusCode: 500,
       );
     }
+    return null;
   }
 
   @override
   Future<void> verifyCode({required String email, required String code}) async {
-    if (code.trim() != '123456') {
+    final trimmed = code.trim();
+    if (trimmed.length < 10 || trimmed == 'invalid_token') {
       throw const ServerFailure(
-        message: 'Tasdiqlash kodi noto\'g\'ri. (Mock: 123456)',
+        message: 'Tiklash tokeni yaroqsiz yoki muddati o\'tgan',
         statusCode: 400,
       );
     }

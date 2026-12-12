@@ -74,7 +74,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Parol kamida 6 belgidan iborat bo\'lishi kerak',
+                      'Parol kamida 8 belgi, katta va kichik harf hamda raqamdan iborat bo\'lishi kerak',
                       style: theme.textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 24),
@@ -91,7 +91,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       label: 'Yangi parol',
                       isPassword: true,
                       prefixIcon: const Icon(Icons.lock_outline),
-                      validator: Validators.validatePassword,
+                      validator: Validators.validateStrongPassword,
                     ),
                     const SizedBox(height: 16),
                     AppTextField(

@@ -25,12 +25,29 @@ class Validators {
     return null;
   }
 
+  static String? validateStrongPassword(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Parol kiriting';
+    }
+    if (value.length < 8 || value.length > 128) {
+      return 'Parol kamida 8 belgidan iborat bo\'lishi kerak';
+    }
+    final hasLower = RegExp(r'[a-z]').hasMatch(value);
+    final hasUpper = RegExp(r'[A-Z]').hasMatch(value);
+    final hasDigit = RegExp(r'\d').hasMatch(value);
+    if (!hasLower || !hasUpper || !hasDigit) {
+      return 'Parolda katta harf, kichik harf va raqam bo\'lishi kerak';
+    }
+    return null;
+  }
+
   static String? validateResetCode(String? value) {
     if (value == null || value.trim().isEmpty) {
-      return 'Tasdiqlash kodini kiriting';
+      return 'Tiklash tokenini kiriting';
     }
-    if (value.trim().length != 6) {
-      return 'Kod 6 ta belgidan iborat bo\'lishi kerak';
+    final trimmed = value.trim();
+    if (trimmed.length < 10 || trimmed.length > 256) {
+      return 'Token kamida 10 ta belgidan iborat bo\'lishi kerak';
     }
     return null;
   }

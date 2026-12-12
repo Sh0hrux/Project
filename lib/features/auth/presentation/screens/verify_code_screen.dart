@@ -20,6 +20,15 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
   final _codeController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    final initialToken = context.read<ForgotPasswordBloc>().state.code;
+    if (initialToken.isNotEmpty) {
+      _codeController.text = initialToken;
+    }
+  }
+
+  @override
   void dispose() {
     _codeController.dispose();
     super.dispose();
@@ -38,7 +47,7 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Kodni tasdiqlash')),
+      appBar: AppBar(title: const Text('Tokenni tasdiqlash')),
       body: BlocConsumer<ForgotPasswordBloc, ForgotPasswordState>(
         listener: (context, state) {
           if (state.status == ForgotPasswordStatus.success &&
@@ -60,14 +69,14 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Tasdiqlash kodini kiriting',
+                      'Tiklash tokenini kiriting',
                       style: theme.textTheme.titleLarge,
                     ),
                     const SizedBox(height: 8),
                     Text(
                       state.email.isNotEmpty
-                          ? '${state.email} manziliga yuborilgan 6 xonali kodni kiriting (Mock: 123456)'
-                          : 'Emailingizga yuborilgan 6 xonali kodni kiriting (Mock: 123456)',
+                          ? '${state.email} manziliga yuborilgan tiklash tokenini kiriting'
+                          : 'Emailingizga yuborilgan tiklash tokenini kiriting',
                       style: theme.textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 24),
@@ -81,16 +90,16 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
                     AppTextField(
                       key: const Key('verify_code_input'),
                       controller: _codeController,
-                      label: 'Tasdiqlash kodi',
-                      hint: '123456',
-                      keyboardType: TextInputType.number,
-                      prefixIcon: const Icon(Icons.pin_outlined),
+                      label: 'Tiklash tokeni',
+                      hint: 'Emaildagi tokenni kiriting',
+                      keyboardType: TextInputType.text,
+                      prefixIcon: const Icon(Icons.vpn_key_outlined),
                       validator: Validators.validateResetCode,
                     ),
                     const SizedBox(height: 24),
                     AppButton(
                       key: const Key('verify_code_button'),
-                      text: 'Tasdiqlash',
+                      text: 'Davom etish',
                       isLoading: isLoading,
                       onPressed: isLoading ? null : _onVerify,
                     ),

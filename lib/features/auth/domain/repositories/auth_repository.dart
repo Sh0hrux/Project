@@ -10,7 +10,7 @@ abstract class AuthRepository {
 
   Future<UserEntity?> getCurrentUser();
 
-  Future<void> sendResetCode({required String email});
+  Future<String?> sendResetCode({required String email});
 
   Future<void> verifyCode({required String email, required String code});
 

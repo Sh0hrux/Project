@@ -119,9 +119,9 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<void> sendResetCode({required String email}) async {
+  Future<String?> sendResetCode({required String email}) async {
     try {
-      await remoteDataSource.sendResetCode(email: email);
+      return await remoteDataSource.sendResetCode(email: email);
     } catch (e) {
       throw ErrorHandler.handleException(e);
     }

@@ -25,12 +25,13 @@ class ForgotPasswordBloc
   ) async {
     emit(state.copyWith(status: ForgotPasswordStatus.loading, clearError: true));
     try {
-      await authRepository.sendResetCode(email: event.email);
+      final devToken = await authRepository.sendResetCode(email: event.email);
       emit(
         state.copyWith(
           status: ForgotPasswordStatus.success,
           step: ForgotPasswordStep.verifyCode,
           email: event.email,
+          code: (devToken != null && devToken.isNotEmpty) ? devToken : '',
         ),
       );
     } on Failure catch (e) {
