@@ -257,5 +257,36 @@ void main() {
         expect(await fakeStorage.getOrganizationId(), isNull);
       },
     );
+
+    test(
+      '9. Birinchi tashkilot tanlanganda ham (previousId == null) epoch oshadi va onOrganizationChanged ishlaydi',
+      () async {
+        final sessionManager = SessionManager();
+        var changedCount = 0;
+        when(() => mockRepository.switchOrganization('org_1'))
+            .thenAnswer((_) async => orgs[0]);
+
+        final bloc = OrganizationBloc(
+          organizationRepository: mockRepository,
+          organizationStorage: fakeStorage,
+          sessionManager: sessionManager,
+          onOrganizationChanged: () => changedCount++,
+        );
+        bloc.emit(
+          const OrganizationState(
+            status: OrganizationStatus.loaded,
+            organizations: orgs,
+          ),
+        );
+
+        bloc.add(SelectOrganizationEvent(organization: orgs[0]));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        expect(bloc.state.selectedOrganization, orgs[0]);
+        expect(sessionManager.epoch, 1);
+        expect(changedCount, 1);
+        await bloc.close();
+      },
+    );
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -93,6 +95,30 @@ void main() {
       ),
       act: (bloc) => bloc.add(const ResetProfileEvent()),
       expect: () => [const ProfileState()],
+    );
+
+    test(
+      '5. Tashkilot almashtirilganda (ResetProfileEvent) kechikib kelgan eski profil javobi tashlab yuboriladi',
+      () async {
+        final completer = Completer<UserProfile>();
+        when(() => mockProfileRepository.getProfile())
+            .thenAnswer((_) => completer.future);
+
+        final bloc = ProfileBloc(profileRepository: mockProfileRepository);
+        addTearDown(bloc.close);
+
+        bloc.add(const LoadProfileEvent());
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+
+        bloc.add(const ResetProfileEvent());
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+
+        completer.complete(testProfile);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        expect(bloc.state, const ProfileState());
+        expect(bloc.state.profile, isNull);
+      },
     );
   });
 }

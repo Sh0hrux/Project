@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -279,6 +281,86 @@ void main() {
         verify(() => mockAuthRepository.getCurrentUser()).called(1);
         expect(bloc.state.status, AuthStatus.authenticated);
         await bloc.close();
+      },
+    );
+
+    test(
+      '10. Login va Logout bir vaqtda bajarilganda kechikkan login sessiyani qayta tiklamaydi',
+      () async {
+        final loginCompleter = Completer<UserEntity>();
+        final sessionManager = SessionManager();
+        when(
+          () => mockAuthRepository.login(
+            email: 'test@example.com',
+            password: 'password123',
+          ),
+        ).thenAnswer((_) => loginCompleter.future);
+        when(() => mockAuthRepository.logout()).thenAnswer((_) async {});
+
+        final bloc = AuthBloc(
+          authRepository: mockAuthRepository,
+          sessionManager: sessionManager,
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(
+          const LoginRequestedEvent(
+            email: 'test@example.com',
+            password: 'password123',
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+        expect(bloc.state.status, AuthStatus.loading);
+
+        // Login kutayotgan paytda logout chaqiriladi
+        bloc.add(const LogoutRequestedEvent());
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+        expect(bloc.state.status, AuthStatus.unauthenticated);
+
+        // Endi eski login javobi keladi -> sessiya authenticated ga o'tmasligi shart
+        loginCompleter.complete(testUser);
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        expect(bloc.state.status, AuthStatus.unauthenticated);
+        expect(bloc.state.user, isNull);
+      },
+    );
+
+    test(
+      '11. Logout ketayotganda yangi Login boshlansa, logout tugagach yangi login muvaffaqiyatli o\'tadi',
+      () async {
+        final logoutCompleter = Completer<void>();
+        when(() => mockAuthRepository.logout())
+            .thenAnswer((_) => logoutCompleter.future);
+        when(
+          () => mockAuthRepository.login(
+            email: 'test@example.com',
+            password: 'password123',
+          ),
+        ).thenAnswer((_) async => testUser);
+
+        final bloc = AuthBloc(authRepository: mockAuthRepository);
+        addTearDown(bloc.close);
+        bloc.emit(
+          const AuthState(status: AuthStatus.authenticated, user: testUser),
+        );
+
+        bloc.add(const LogoutRequestedEvent());
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+
+        bloc.add(
+          const LoginRequestedEvent(
+            email: 'test@example.com',
+            password: 'password123',
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+
+        logoutCompleter.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        expect(bloc.state.status, AuthStatus.authenticated);
+        expect(bloc.state.user, testUser);
       },
     );
   });

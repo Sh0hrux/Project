@@ -625,5 +625,105 @@ void main() {
       expect(await fakeOrgStorage.getOrganizationId(), isNull);
       expect(orgDeniedCount, 1);
     });
+
+    test(
+      '11. Birinchi tashkilot tanlanganda (null -> org_1) eski javob rad etiladi; 404 va action 403 tashkilotni o\'chirmaydi, blocked esa logout qiladi',
+      () async {
+        await fakeStorage.saveTokens('valid_access', 'valid_refresh');
+        await fakeOrgStorage.clear();
+        var unauthorizedCount = 0;
+        var orgDeniedCount = 0;
+        final pendingPreOrgCompleter = Completer<ResponseBody>();
+
+        final dio = Dio(BaseOptions(baseUrl: ApiEndpoints.baseUrl))
+          ..httpClientAdapter = _FakeHttpClientAdapter((options) async {
+            if (options.path == '/tasks/') {
+              return pendingPreOrgCompleter.future;
+            }
+            if (options.path == '/tasks/999') {
+              return ResponseBody.fromString(
+                jsonEncode({'detail': 'notFound'}),
+                404,
+                headers: {
+                  Headers.contentTypeHeader: [Headers.jsonContentType],
+                },
+              );
+            }
+            if (options.path == '/tasks/1/status') {
+              return ResponseBody.fromString(
+                jsonEncode({'detail': 'forbidden'}),
+                403,
+                headers: {
+                  Headers.contentTypeHeader: [Headers.jsonContentType],
+                },
+              );
+            }
+            if (options.path == '/blocked-check') {
+              return ResponseBody.fromString(
+                jsonEncode({'detail': 'blocked'}),
+                403,
+                headers: {
+                  Headers.contentTypeHeader: [Headers.jsonContentType],
+                },
+              );
+            }
+            return ResponseBody.fromString(
+              jsonEncode({'ok': true}),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          });
+
+        final client = DioClient(
+          dio: dio,
+          tokenStorage: fakeStorage,
+          organizationStorage: fakeOrgStorage,
+          tokenRefresher: _CountingTokenRefresher((_) async => null),
+          onUnauthorized: () => unauthorizedCount++,
+          onOrganizationAccessDenied: () => orgDeniedCount++,
+        );
+
+        // A) Tashkilot tanlanmasdan oldin ketgan /tasks/ so'rovi birinchi tashkilot tanlangach tashlab yuboriladi
+        final preOrgFuture = client.get('/tasks/');
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+        await fakeOrgStorage.saveOrganizationId('org_1');
+        pendingPreOrgCompleter.complete(
+          ResponseBody.fromString(
+            jsonEncode({'items': []}),
+            200,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          ),
+        );
+        await expectLater(preOrgFuture, throwsA(isA<ServerException>()));
+
+        // B) Oddiy biznes resurs 404 (/tasks/999) va PATCH 403 (/tasks/1/status) tanlangan tashkilotni o'chirmaydi
+        await expectLater(
+          client.get('/tasks/999'),
+          throwsA(isA<ServerException>()),
+        );
+        expect(await fakeOrgStorage.getOrganizationId(), 'org_1');
+        expect(orgDeniedCount, 0);
+
+        await expectLater(
+          client.patch('/tasks/1/status', data: {'status': 'done'}),
+          throwsA(isA<ServerException>()),
+        );
+        expect(await fakeOrgStorage.getOrganizationId(), 'org_1');
+        expect(orgDeniedCount, 0);
+
+        // C) 403 detail: "blocked" kelganda to'liq logout qilinadi
+        await expectLater(
+          client.get('/blocked-check'),
+          throwsA(isA<ServerException>()),
+        );
+        expect(unauthorizedCount, 1);
+        expect(await fakeStorage.getAccessToken(), isNull);
+        expect(await fakeOrgStorage.getOrganizationId(), isNull);
+      },
+    );
   });
 }

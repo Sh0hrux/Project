@@ -17,7 +17,7 @@ void main() {
     });
 
     blocTest<ForgotPasswordBloc, ForgotPasswordState>(
-      '1. Kod muvaffaqiyatli yuborilganda step verifyCode ga o\'tadi',
+      '1. Token so\'rovi yuborilganda step verifyCode ga o\'tadi',
       build: () => ForgotPasswordBloc(authRepository: mockAuthRepository),
       act: (bloc) =>
           bloc.add(const SendResetCodeEvent(email: 'user@startup.uz')),
@@ -35,13 +35,13 @@ void main() {
     );
 
     blocTest<ForgotPasswordBloc, ForgotPasswordState>(
-      '2. Noto\'g\'ri tasdiqlash kodi kiritilganda failure holati chiqadi',
+      '2. Yaroqsiz tiklash tokeni kiritilganda failure holati chiqadi',
       build: () => ForgotPasswordBloc(authRepository: mockAuthRepository),
       seed: () => const ForgotPasswordState(
         step: ForgotPasswordStep.verifyCode,
         email: 'user@startup.uz',
       ),
-      act: (bloc) => bloc.add(const VerifyResetCodeEvent(code: '000000')),
+      act: (bloc) => bloc.add(const VerifyResetCodeEvent(code: 'short')),
       expect: () => [
         const ForgotPasswordState(
           status: ForgotPasswordStatus.loading,
@@ -53,22 +53,26 @@ void main() {
           step: ForgotPasswordStep.verifyCode,
           email: '',
           code: '',
-          errorMessage: 'Tasdiqlash kodi noto\'g\'ri. (Mock: 123456)',
+          errorMessage: 'Tiklash tokeni yaroqsiz yoki muddati o\'tgan',
         ),
       ],
     );
 
     blocTest<ForgotPasswordBloc, ForgotPasswordState>(
-      '3. To\'g\'ri kod (123456) va yangi parol o\'rnatilganda completed bo\'ladi va kod/email tozalanadi',
+      '3. Yaroqli token va yangi kuchli parol o\'rnatilganda completed bo\'ladi va token/email tozalanadi',
       build: () => ForgotPasswordBloc(authRepository: mockAuthRepository),
       seed: () => const ForgotPasswordState(
         step: ForgotPasswordStep.verifyCode,
         email: 'user@startup.uz',
       ),
       act: (bloc) async {
-        bloc.add(const VerifyResetCodeEvent(code: '123456'));
+        bloc.add(
+          const VerifyResetCodeEvent(code: 'valid_reset_token_2026'),
+        );
         await Future.delayed(Duration.zero);
-        bloc.add(const ResetPasswordSubmittedEvent(newPassword: 'newpass123'));
+        bloc.add(
+          const ResetPasswordSubmittedEvent(newPassword: 'NewPass#2026'),
+        );
       },
       expect: () => [
         const ForgotPasswordState(
@@ -80,13 +84,13 @@ void main() {
           status: ForgotPasswordStatus.success,
           step: ForgotPasswordStep.resetPassword,
           email: 'user@startup.uz',
-          code: '123456',
+          code: 'valid_reset_token_2026',
         ),
         const ForgotPasswordState(
           status: ForgotPasswordStatus.loading,
           step: ForgotPasswordStep.resetPassword,
           email: 'user@startup.uz',
-          code: '123456',
+          code: 'valid_reset_token_2026',
         ),
         const ForgotPasswordState(
           status: ForgotPasswordStatus.success,
@@ -98,20 +102,20 @@ void main() {
     );
 
     blocTest<ForgotPasswordBloc, ForgotPasswordState>(
-      '4. Bekor qilinganda (ResetForgotPasswordFlowEvent) kod va email state dan tozalanadi',
+      '4. Bekor qilinganda (ResetForgotPasswordFlowEvent) token va email state dan tozalanadi',
       build: () => ForgotPasswordBloc(authRepository: mockAuthRepository),
       seed: () => const ForgotPasswordState(
         status: ForgotPasswordStatus.success,
         step: ForgotPasswordStep.resetPassword,
         email: 'user@startup.uz',
-        code: '123456',
+        code: 'valid_reset_token_2026',
       ),
       act: (bloc) => bloc.add(const ResetForgotPasswordFlowEvent()),
       expect: () => [const ForgotPasswordState()],
     );
 
     testWidgets(
-      '5. Ekran yopilganda ForgotPasswordBloc close bo\'ladi va qayta ochilganda toza state beradi',
+      '5. Ekran yopilganda ForgotPasswordBloc close bo\'ladi, UI da Mock yozuvi yo\'q',
       (tester) async {
         final authBloc = AuthBloc(authRepository: mockAuthRepository);
         addTearDown(authBloc.close);
@@ -144,6 +148,7 @@ void main() {
 
         expect(firstBloc.state.email, 'user@startup.uz');
         expect(find.byKey(const Key('verify_code_input')), findsOneWidget);
+        expect(find.textContaining('Mock'), findsNothing);
 
         // Login ga qaytib oqimni yopish -> bloc close bo'lishi kerak
         router.go(AppRoutes.login);

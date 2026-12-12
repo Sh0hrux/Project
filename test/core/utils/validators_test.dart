@@ -37,13 +37,26 @@ void main() {
       expect(Validators.validatePassword('secure_password'), isNull);
     });
 
-    test('validateResetCode 6 ta belgidan boshqasida xato qaytaradi', () {
-      expect(Validators.validateResetCode(''), 'Tasdiqlash kodini kiriting');
+    test('validateResetCode kamida 10 ta belgilik tokenni tekshiradi', () {
+      expect(Validators.validateResetCode(''), 'Tiklash tokenini kiriting');
       expect(
-        Validators.validateResetCode('123'),
-        'Kod 6 ta belgidan iborat bo\'lishi kerak',
+        Validators.validateResetCode('123456'),
+        'Token kamida 10 ta belgidan iborat bo\'lishi kerak',
       );
-      expect(Validators.validateResetCode('123456'), isNull);
+      expect(Validators.validateResetCode('reset_token_12345'), isNull);
+    });
+
+    test('validateStrongPassword kamida 8 belgi, katta/kichik harf va raqam talab qiladi', () {
+      expect(Validators.validateStrongPassword(''), 'Parol kiriting');
+      expect(
+        Validators.validateStrongPassword('Ab12345'),
+        'Parol kamida 8 belgidan iborat bo\'lishi kerak',
+      );
+      expect(
+        Validators.validateStrongPassword('alllowercase1'),
+        'Parolda katta harf, kichik harf va raqam bo\'lishi kerak',
+      );
+      expect(Validators.validateStrongPassword('Strong#2026'), isNull);
     });
 
     test('validateConfirmPassword parollar mosligini tekshiradi', () {

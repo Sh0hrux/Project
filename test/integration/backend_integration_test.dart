@@ -127,7 +127,14 @@ void main() {
       final tasks = await taskRepo.getTasks();
       expect(tasks, isA<List>());
 
-      // 5. Refresh token rotation
+      // 5. Parolni tiklash so'rovi (POST /auth/forgot-password — parolni o'zgartirmasdan)
+      final resetToken = await authRepo.sendResetCode(email: _testEmail);
+      if (resetToken != null) {
+        expect(resetToken.length, greaterThanOrEqualTo(10));
+        await authRepo.verifyCode(email: _testEmail, code: resetToken);
+      }
+
+      // 6. Refresh token rotation
       final refreshed =
           await dioClient.authInterceptor.tokenRefresher.refresh(initialRefresh!);
       expect(refreshed, isNotNull);
@@ -137,11 +144,17 @@ void main() {
         refreshed.refreshToken ?? initialRefresh,
       );
 
-      // 6. Logout
+      // 7. Logout va sessiya darhol yopilganini tekshirish
+      final accessBeforeLogout = await tokenStorage.getAccessToken();
       await authRepo.logout();
       expect(await tokenStorage.getAccessToken(), isNull);
       expect(await tokenStorage.getRefreshToken(), isNull);
       expect(await orgStorage.getOrganizationId(), isNull);
+
+      // Revoke bo'lgan eski token bilan GET /auth/me endi null qaytarishi shart
+      await tokenStorage.saveTokens(accessBeforeLogout!, '');
+      final afterLogoutUser = await authRepo.getCurrentUser();
+      expect(afterLogoutUser, isNull);
     },
     skip: !hasCredentials
         ? 'API_BASE_URL, TEST_EMAIL va TEST_PASSWORD dart-define qiymatlari berilmagan.'
