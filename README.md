@@ -78,16 +78,20 @@ lib/
 
 ## `USE_MOCK` bayrog'i
 
-Ilova `main.dart` ichidagi `const bool useMock = bool.fromEnvironment('USE_MOCK', defaultValue: true);` bayrog'i orqali ikki rejimda ishlaydi:
+Ilova `main.dart` ichidagi `const bool useMock = bool.fromEnvironment('USE_MOCK', defaultValue: false);` bayrog'i orqali standart holatda **to'g'ridan-to'g'ri haqiqiy FastAPI backend** bilan ishlaydi:
 
-- **Mock rejim (`USE_MOCK=true`, standart holat):** Backend talab qilmasdan `MockAuthRepositoryImpl`, `MockProfileRemoteDataSourceImpl` va `MockOrganizationRemoteDataSourceImpl` bilan ishlaydi.
+- **API rejim (`USE_MOCK=false`, standart holat):** `DioClient`, `AuthInterceptor`, `DioTokenRefresher` va haqiqiy remote data source'lar orqali `ABUBAKR12u/CRM` serveriga ulanadi (debug rejimda Android emulyatorda `http://10.0.2.2:8000/api/v1`, boshqa platformalarda `http://127.0.0.1:8000/api/v1`).
+  ```bash
+  flutter run
+  ```
+- **Mock rejim (`USE_MOCK=true`, faqat lokal UI/test uchun):** Backend yoqilmagan vaqtda mock repozitoriylar bilan ishlatish uchun:
   ```bash
   flutter run --dart-define=USE_MOCK=true
   ```
-- **API rejim (`USE_MOCK=false`):** `DioClient`, `AuthInterceptor`, `DioTokenRefresher` hamda haqiqiy remote data source'lar orqali server bilan ishlaydi (`401` da token yangilanmasa avtomatik logout qilinadi).
-  ```bash
-  flutter run --dart-define=USE_MOCK=false
-  ```
+
+## Release APK imzolash (`uz.aiops.mobile`)
+
+Release APK debug kalit bilan imzolanmaydi. Lokal yig'ish uchun `android/key.properties.example` asosida `android/key.properties` yarating (gitga commit qilinmaydi) yoki CI da `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` muhit o'zgaruvchilarini bering.
 
 ## Haqiqiy API bilan ishlatish (`ABUBAKR12u/CRM` FastAPI)
 
